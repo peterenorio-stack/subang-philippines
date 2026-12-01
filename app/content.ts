@@ -13,6 +13,25 @@ export type Story = {
 
 export const stories: Story[] = [
 {
+  slug: "subang-siquijor-dole-project-angel-tree-childrens-welfare-san-juan-2026",
+  type: "Project Story",
+  title: "Subang - Province of Siquijor Joins DOLE in Promoting Children's Welfare Through Project Angel Tree",
+  date: "November 24, 2026",
+  dateValue: "2026-11-24",
+  excerpt: "Subang - Province of Siquijor joined the Department of Labor and Employment in Project Angel Tree, a National Children's Month initiative providing child laborers with opportunities for learning, recreation, and community support.",
+  body: [
+    "Subang - Province of Siquijor joined the Department of Labor and Employment (DOLE) in promoting children's welfare through Project Angel Tree, a whole-day initiative held on November 24, 2026, at the Capilay Gymnasium in San Juan, Siquijor. Conducted in celebration of National Children's Month, the activity brought together government partners, private sector sponsors, and volunteers to provide children with a day of learning, recreation, and care.",
+    "Invited by DOLE to participate in the initiative, Subang - Province of Siquijor, headed by Provincial Director Rachel A. Gulahab, extended support through volunteer participation and engagement in the activities prepared for the children. The organization's involvement provided an opportunity to contribute to a collaborative effort centered on children's well-being, development, and protection.",
+    "The program featured learning sessions, interactive games, and other activities designed to make the experience both educational and enjoyable. The children also received kits as a gesture of encouragement and support, reinforcing the importance of creating opportunities for them to learn, play, and experience care within their communities.",
+    "The initiative was supported by the San Juan Association of Resorts and Restaurants and Coco Grove Beach Resort, whose sponsorship helped make the activity possible. Their participation demonstrated the value of collaboration among government institutions, private organizations, and community volunteers in extending assistance to children and other vulnerable sectors.",
+    "Project Angel Tree is part of DOLE's Child Labor Prevention and Elimination Program (CLPEP). Through the initiative, sponsors and benefactors, referred to as angels, are mobilized to provide assistance and services to child laborers and their families.",
+    "Through its participation, Subang - Province of Siquijor recognizes that protecting children's welfare is a shared responsibility that calls for sustained cooperation among institutions and communities. By supporting programs led by partner agencies and contributing through volunteerism, Subang continues to create meaningful opportunities for children to grow, learn, dream, and thrive."
+  ],
+  image: "/assets/stories/subang-siquijor-dole-project-angel-tree-childrens-welfare-san-juan-2026.jpg",
+  category: "Community Development",
+  partner: "Department of Labor and Employment (DOLE); San Juan Association of Resorts and Restaurants; Coco Grove Beach Resort"
+},
+{
   slug: "subang-lazi-childrens-month-outreach-creativity-learning-sitio-canggaya-2026",
   type: "Project Story",
   title: "Subang - Municipality of Lazi Brings Creativity, Learning, and Joy to Children in Sitio Canggaya",
