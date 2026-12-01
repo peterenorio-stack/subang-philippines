@@ -13,6 +13,89 @@ export type Story = {
 
 export const stories: Story[] = [
 {
+  slug: "subang-lazi-childrens-month-outreach-creativity-learning-sitio-canggaya-2026",
+  type: "Project Story",
+  title: "Subang - Municipality of Lazi Brings Creativity, Learning, and Joy to Children in Sitio Canggaya",
+  date: "November 30, 2026",
+  dateValue: "2026-11-30",
+  excerpt: "Children in Sitio Canggaya, Barangay Canggomantong, Lazi, enjoyed an afternoon of creative activities, interactive games, and meaningful lessons on gratitude, respect, and kindness through a community outreach initiative for National Children's Month 2026.",
+  body: [
+    "Children in Sitio Canggaya, Barangay Canggomantong, Lazi, Siquijor, spent an afternoon of creativity, fun, and meaningful learning as Subang - Municipality of Lazi conducted a community outreach initiative on November 30, 2026, in celebration of National Children's Month.",
+    "The activity featured an inspirational talk by Ms. Jusie Ann Monding, who reminded the children that their real-life superheroes are often found within their own families. She highlighted the importance of love, gratitude, respect, good manners, and kindness, encouraging the children to appreciate the people who care for, support, and guide them as they grow.",
+    "The children also participated in arts and crafts activities and interactive games that encouraged creativity, teamwork, and friendship. These activities provided opportunities for self-expression, interaction, and learning through play, while allowing the children to build connections and create joyful memories with their fellow participants.",
+    "The initiative was spearheaded by Divine B. Sucuano, Human Resource Officer I of Subang - Siquijor, and Nino Sierras, Director of Community Affairs, together with Ylaiza B. Sucuano, Human Resource Director; Janiel Ates, Deputy Director of Lazi; and Jaynard Cruz, Director of Environmental Affairs. The activity also received support from Subang Philippines Executive Vice President Dyn Michael M. Lozana, Vice President for Community Affairs John Blair More J. Omandam, and Ms. Angelie C. Yap.",
+    "Subang - Municipality of Lazi extends its heartfelt gratitude to Ms. Ethel Rena B. Tayros of the Local Youth Development Office (LYDO) of Lazi and Hon. Phil Moore D. Largo, Municipal Mayor of Lazi, for sponsoring the art materials provided to the children. Appreciation is likewise extended to Hon. Joseph Lingo-lingo, Barangay Captain, Hon. Francis Jule Ates, SK Chairperson of Barangay Canggomantong, the Lazi Municipal Police Station, and all individuals who generously contributed to making the activity possible.",
+    "Through this initiative in Sitio Canggaya, Subang - Municipality of Lazi continues to advance community service and youth volunteerism by bringing opportunities for learning, creativity, and connection closer to children in local communities. The activity recognizes that every child deserves to feel loved, valued, and appreciated, while nurturing the values and relationships that contribute to more caring and supportive communities."
+  ],
+  image: "/assets/stories/subang-lazi-childrens-month-outreach-creativity-learning-sitio-canggaya-2026.jpg",
+  category: "Community Development",
+  partner: "Local Youth Development Office (LYDO) of Lazi; Municipal Government of Lazi; Barangay Council of Canggomantong; Sangguniang Kabataan of Canggomantong; Lazi Municipal Police Station"
+},
+{
+  slug: "project-happiyas-values-formation-childrens-month-poblacion-sur-maria-2026",
+  type: "Project Story",
+  title: "Subang - Municipality of Maria Promotes Kindness and Cooperation Among Children Through Project HappiYas",
+  date: "November 30, 2026",
+  dateValue: "2026-11-30",
+  excerpt: "Through interactive games and values-centered activities, Project HappiYas brought children in Barangay Poblacion Sur, Maria, together to learn about kindness, sharing, cooperation, and respect in celebration of National Children's Month 2026.",
+  body: [
+    "Subang - Municipality of Maria brought joy, friendship, and meaningful lessons to children in Barangay Poblacion Sur, Maria, through Project HappiYas on November 30, 2026. Implemented under the Kauban Mo Project as part of the celebration of National Children's Month 2026, the activity used interactive games and engaging activities to encourage children to embrace kindness, sharing, cooperation, and respect.",
+    "Spearheaded by Provincial Director Rachel A. Gulahab and Municipal Director Martin Jacob P. Miñao, together with the local volunteer team, the initiative provided children with an opportunity to learn and interact in a welcoming community environment. Through play and shared experiences, the activities introduced simple yet meaningful values that children can practice in their everyday interactions.",
+    "Beyond the fun and laughter, Project HappiYas emphasized the importance of helping others, respecting one another, and working together. These lessons reinforced how positive values and social relationships can be nurtured through accessible, community-based activities that encourage children's participation and development.",
+    "The program concluded with a snack-sharing session, allowing the children and volunteers to enjoy a moment of fellowship and connection. This simple gathering further highlighted the importance of sharing and building relationships within the community.",
+    "Subang - Municipality of Maria extends its heartfelt gratitude to the Local Government Unit of Maria, through the Office of the Municipal Mayor, for its financial assistance. The team also acknowledges Barangay Captain Hon. Steff Aidan Daug and the Barangay Council of Poblacion Sur for their warm accommodation and support, as well as the local volunteers and everyone who contributed to making the initiative possible.",
+    "Through Project HappiYas, Subang - Municipality of Maria continues to promote meaningful community engagement and youth volunteerism. By creating opportunities for children to learn, participate, and practice kindness, cooperation, and respect, the initiative contributes to nurturing more caring, inclusive, and united communities.",
+    "The activity reflects the value of starting community development at an early age, recognizing that the values children learn and practice today can help shape how they relate to others and contribute to their communities as they grow."
+  ],
+  image: "/assets/stories/project-happiyas-values-formation-childrens-month-poblacion-sur-maria-2026.jpg",
+  category: "Community Development",
+  partner: "Kauban Mo Project; Local Government Unit of Maria; Barangay Council of Poblacion Sur"
+},
+{
+  slug: "pahalipay-childrens-month-love-joy-hope-canggomantong-lazi-2026",
+  type: "Project Story",
+  title: "Subang - Municipality of Lazi Brings Love, Joy, and Hope to Children Through Pahalipay in Barangay Canggomantong",
+  date: "November 28, 2026",
+  dateValue: "2026-11-28",
+  excerpt: "Through storytelling, arts and crafts, interactive games, and fellowship, Subang - Municipality of Lazi celebrated National Children's Month with children in Barangay Canggomantong through Pahalipay: A Celebration of Love, Joy, and Hope for the Children.",
+  body: [
+    "In celebration of National Children's Month 2026, Subang - Municipality of Lazi brought an afternoon of storytelling, creativity, laughter, and fellowship to children in Barangay Canggomantong, Lazi, Siquijor, through Pahalipay: A Celebration of Love, Joy, and Hope for the Children on November 28, 2026. The outreach initiative created a welcoming space where children could learn, play, express their creativity, and build meaningful connections with fellow children and volunteers.",
+    "Rooted in the belief that every child deserves to feel loved, valued, and cared for, the activity featured a series of interactive and creative sessions designed to encourage positive social interaction, imagination, self-confidence, and a sense of belonging among the young participants.",
+    "One of the highlights was Kwentong Aral: Learning Through Stories, an engaging storytelling session that introduced children to lessons about love, hope, and joy. This was followed by an interactive icebreaker featuring action songs, dances, and games that encouraged participation and helped create an atmosphere of excitement and camaraderie.",
+    "Children also participated in the Arts and Crafts Activity, where they explored their creativity and imagination through hands-on artistic activities using the materials provided. The afternoon continued with Play & Laugh Games and Sweet Treat Snack Time, giving children and volunteers opportunities to share laughter, food, and memorable moments together.",
+    "The initiative was spearheaded by Ylaiza B. Sucuano, Human Resource Director of Subang - Siquijor, and Hellary C. Layno, Executive Secretary of Subang - Siquijor, together with Rose Jean C. Baldecasa, Municipal Director of Lazi; Janiel Ates, Deputy Director of Lazi; and volunteer Jarrale G. Jaralve. Their collaborative efforts contributed to the preparation and implementation of the activity.",
+    "The outreach was also graced by Subang Philippines Executive Vice President Dyn Michael M. Lozana and Vice President for Community Affairs John Blair More J. Omandam, who extended their support to the initiative.",
+    "Subang - Municipality of Lazi extends its sincere appreciation to Ms. Ethel Rena B. Tayros of the Local Youth Development Office (LYDO) of Lazi and Hon. Phil Moore D. Largo, Municipal Mayor of Lazi, for their support and generous sponsorship of the art materials provided to the children. The organization likewise acknowledges Hon. Joseph Lingo-lingo, Barangay Captain of Canggomantong, for his cooperation and support in making the activity possible.",
+    "The team also recognizes Hon. Francis Jule Ates, Sangguniang Kabataan Chairperson of Barangay Canggomantong, for his assistance and permission to conduct the outreach within the barangay, as well as the Lazi Municipal Police Station for its cooperation in supporting the safe and orderly conduct of the program. Appreciation is also extended to the individuals and sponsors whose contributions helped bring the initiative to fruition.",
+    "At the heart of Pahalipay was the dedication of Subang's local volunteers, whose teamwork, time, and commitment brought the activities to life. Their collective effort reflected the value of youth leadership and volunteerism in responding to community needs and creating opportunities for children to experience care, inclusion, and meaningful participation.",
+    "Through Pahalipay, Subang - Municipality of Lazi continues to promote children's well-being, creative expression, and accessible learning opportunities within local communities. By bringing together volunteers, community leaders, and local partners, the initiative contributes to building supportive and inclusive environments where children can learn, connect, and grow.",
+    "Sometimes, meaningful community service begins with a story, a shared game, a piece of art, or the simple willingness to show up for others. Through Pahalipay, Subang reaffirms that every child deserves to experience love, encouragement, and the opportunity to feel that they matter."
+  ],
+  image: "/assets/stories/pahalipay-childrens-month-love-joy-hope-canggomantong-lazi-2026.jpg",
+  category: "Community Development",
+  partner: "Local Youth Development Office (LYDO) of Lazi; Municipal Government of Lazi; Barangay Council of Canggomantong; Sangguniang Kabataan of Canggomantong; Lazi Municipal Police Station"
+},
+{
+  slug: "project-pahalipay-childrens-month-community-outreach-ytaya-lazi-2026",
+  type: "Project Story",
+  title: "Subang - Municipality of Lazi Brings Joy and Community Support to Children Through Project Pahalipay",
+  date: "November 28, 2026",
+  dateValue: "2026-11-28",
+  excerpt: "Project Pahalipay brought children in Barangay Ytaya, Lazi, together for an afternoon of games, fellowship, and the distribution of school supplies, snacks, and art materials in celebration of National Children's Month 2026.",
+  body: [
+    "Subang - Municipality of Lazi brought joy, encouragement, and meaningful community support to children in Barangay Ytaya through Project Pahalipay on November 28, 2026, as part of the celebration of National Children's Month 2026. Named after the Bisaya word “pahalipay,” meaning to bring happiness, the half-day outreach initiative gathered children for an afternoon of interactive games, fellowship, and the distribution of snacks, school supplies, and art materials.",
+    "The program began with engaging games and group activities facilitated by Subang volunteers, encouraging children to participate, interact, and build friendships in a welcoming and inclusive environment. The activities provided opportunities for the young participants to enjoy themselves, express their enthusiasm, and connect with fellow children and volunteers.",
+    "The celebration continued with the distribution of snacks and gifts, including school and art supplies intended to support the children's learning and creativity. These simple yet meaningful contributions highlighted the importance of community-driven initiatives in extending support to children and providing opportunities for their continued growth and development.",
+    "Subang - Municipality of Lazi extends its gratitude to Ms. Ethel Rena B. Tayros of the Local Youth Development Office (LYDO) of Lazi and Hon. Phil Moore D. Largo, Municipal Mayor of Lazi, for their support and generous contributions of school and art supplies for the children.",
+    "The organization also acknowledges Hon. Alrex John Duran, Barangay Captain of Ytaya, and Sangguniang Kabataan Chairperson Kerwin S. Cuaresma for their warm welcome, cooperation, and assistance in ensuring the implementation of the activity.",
+    "Through Project Pahalipay, Subang - Municipality of Lazi continues to demonstrate how youth volunteerism can create meaningful experiences through simple acts of service. By bringing recreational activities, educational materials, and community support closer to children, the initiative contributes to their well-being and development while strengthening relationships among local volunteers, families, and community partners.",
+    "The initiative also supports the broader goals of inclusive community development by recognizing children's right to opportunities for learning, participation, and a supportive environment. Through the collective efforts of volunteers and local partners, Project Pahalipay reflects the importance of nurturing communities where children feel valued, encouraged, and supported."
+  ],
+  image: "/assets/stories/project-pahalipay-childrens-month-community-outreach-ytaya-lazi-2026.jpg",
+  category: "Community Development",
+  partner: "Local Youth Development Office (LYDO) of Lazi; Municipal Government of Lazi; Barangay Council of Ytaya; Sangguniang Kabataan of Ytaya"
+},
+{
   slug: "subang-executive-president-challenges-student-leaders-lead-beyond-organizational-positions-2026",
   type: "Press Release",
   title: "Subang Philippines Executive President Challenges Student Leaders to Lead Beyond Organizational Positions",
