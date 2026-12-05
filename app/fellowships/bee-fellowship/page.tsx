@@ -1,17 +1,17 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import {
   ArrowRight,
-  ArrowDown,
-  Leaf,
   Flower2,
-  Sprout,
   ShieldCheck,
   BookOpen,
   Users,
   CalendarDays,
   MapPin,
   Target,
+  Mail,
+  Phone,
 } from "lucide-react";
 import { Header, Footer } from "../../components";
 
@@ -20,6 +20,8 @@ export const metadata: Metadata = {
   description:
     "A Subang Philippines flagship youth fellowship for stingless bee conservation, biodiversity education, responsible meliponiculture, and habitat stewardship.",
 };
+
+const imagePath = "/assets/fellowships/bee-fellowship/team";
 
 const sessions = [
   {
@@ -60,7 +62,8 @@ const sessions = [
     title: "From Colonies to Communities",
     description:
       "Translate learning into community-based conservation, environmental education, and practical habitat improvement.",
-    output: "Group Community Pollinator Action Proposal and preliminary habitat improvement plan",
+    output:
+      "Group Community Pollinator Action Proposal and preliminary habitat improvement plan",
   },
   {
     date: "March 27, 2027",
@@ -68,7 +71,8 @@ const sessions = [
     title: "BEEyond the Fellowship",
     description:
       "Reflect on the fellowship experience, present community action proposals, and make a continuing commitment to ecological stewardship.",
-    output: "Final group proposal, individual reflection, and signed Bee Stewardship Commitment",
+    output:
+      "Final group proposal, individual reflection, and signed Bee Stewardship Commitment",
   },
 ];
 
@@ -85,12 +89,146 @@ const safeguards = [
   "Colonies entrusted to fellows must remain subject to technical supervision and monitoring.",
 ];
 
+const leadership = [
+  {
+    name: "Peter John C. Enorio",
+    role: "Supervising Fellow",
+    image: "peter-enorio.jpg",
+    description:
+      "Provides overall supervision, strategic direction, and program oversight. Ensures that the fellowship remains aligned with Subang Philippines' mission, values, and community-based approach to sustainability.",
+    email: "peterenorio@subangphilippines.org",
+    phone: "09205487676",
+  },
+  {
+    name: "Josh Hinojales",
+    role: "Program Manager and Lead Instructor",
+    image: "josh-hinojales.jpg",
+    description:
+      "Leads program implementation, learning delivery, and technical instruction. He also oversees the care of Subang's stingless bee colonies in Siquijor and provides technical guidance for practical learning activities.",
+    email: "josh.hinojales@gmail.com",
+    phone: "09617597851",
+  },
+];
+
+const team = [
+  {
+    name: "Shem Israel Losdoc",
+    role: "Assistant Program Manager",
+    image: "shem-losdoc.jpg",
+    description:
+      "Supports program coordination, implementation, and the day-to-day operations of the fellowship.",
+    email: "shemlosdoc23@gmail.com",
+    phone: "09615264194",
+  },
+  {
+    name: "Venice Dawn D. Girasol",
+    role: "Secretariat",
+    image: "venice-girasol.jpg",
+    description:
+      "Supports administrative coordination, documentation, records management, and communication with fellows.",
+    email: "girasolvenice041810@gmail.com",
+    phone: "09708218045",
+  },
+  {
+    name: "Jellian Macadildig",
+    role: "Communications Officer",
+    image: "jellian-macadildig.jpg",
+    description:
+      "Supports the fellowship's information dissemination, communications, and documentation of program activities.",
+    email: "lianajell7@gmail.com",
+    phone: "09327425393",
+  },
+  {
+    name: "Dennis B. Bendulo",
+    role: "Child Safeguarding Officer",
+    image: "dennis-bendulo.jpg",
+    description:
+      "Supports the implementation of child safeguarding measures and helps promote a safe, respectful, and inclusive learning environment for all participants.",
+    email: "subangph.humanresource@gmail.com",
+    phone: "09926287748",
+  },
+  {
+    name: "Yogi Christ P. Agan",
+    role: "Logistics Officer",
+    image: "yogi-agan.jpg",
+    description:
+      "Supports logistical preparation, materials coordination, and operational requirements for fellowship activities.",
+    email: null,
+    phone: null,
+  },
+];
+
+function ContactLinks({
+  email,
+  phone,
+}: {
+  email: string | null;
+  phone: string | null;
+}) {
+  if (!email && !phone) {
+    return (
+      <p className="mt-5 text-sm text-ink/50">
+        Contact details will be provided soon.
+      </p>
+    );
+  }
+
+  return (
+    <div className="mt-5 space-y-3 border-t border-ink/10 pt-5">
+      {email && (
+        <a
+          href={`mailto:${email}`}
+          className="flex items-start gap-3 break-all text-sm text-ink/70 transition hover:text-green"
+        >
+          <Mail size={17} className="mt-0.5 shrink-0 text-green" />
+          <span>{email}</span>
+        </a>
+      )}
+
+      {phone && (
+        <a
+          href={`tel:${phone}`}
+          className="flex items-center gap-3 text-sm text-ink/70 transition hover:text-green"
+        >
+          <Phone size={17} className="shrink-0 text-green" />
+          <span>{phone}</span>
+        </a>
+      )}
+    </div>
+  );
+}
+
 export default function BeeFellowshipPage() {
   return (
     <>
       <Header />
 
       <main className="bg-cream text-ink">
+        {/* Application announcement */}
+        <section className="bg-gold text-maroon">
+          <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-5 px-6 py-6 text-center md:flex-row md:px-10 md:text-left">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.2em]">
+                Pioneer Batch 2027
+              </p>
+              <h2 className="mt-1 text-xl font-bold md:text-2xl">
+                Applications open December 6, 2026!
+              </h2>
+              <p className="mt-1 text-sm text-maroon/75">
+                Your BEEginning starts here.
+              </p>
+            </div>
+
+            <Link
+              href="#contact"
+              className="inline-flex shrink-0 items-center gap-3 rounded-full bg-maroon px-6 py-3 font-semibold text-cream transition hover:bg-green"
+            >
+              Application inquiries
+              <ArrowRight size={18} />
+            </Link>
+          </div>
+        </section>
+
         {/* Hero */}
         <section className="relative overflow-hidden bg-maroon text-cream">
           <div className="mx-auto grid max-w-7xl gap-14 px-6 py-24 md:grid-cols-2 md:items-center md:px-10 md:py-32">
@@ -304,10 +442,7 @@ export default function BeeFellowshipPage() {
                 const Icon = item.icon;
 
                 return (
-                  <div
-                    key={item.label}
-                    className="rounded-2xl bg-cream p-6"
-                  >
+                  <div key={item.label} className="rounded-2xl bg-cream p-6">
                     <Icon className="mb-5 text-green" size={27} />
                     <p className="text-sm text-ink/60">{item.label}</p>
                     <p className="mt-2 text-xl font-bold text-maroon">
@@ -366,7 +501,7 @@ export default function BeeFellowshipPage() {
           </div>
 
           <div className="mt-14 space-y-5">
-            {sessions.map((session, index) => (
+            {sessions.map((session) => (
               <article
                 key={session.phase}
                 className="grid gap-6 rounded-2xl border border-ink/10 bg-white p-7 md:grid-cols-[180px_1fr] md:p-9"
@@ -517,50 +652,206 @@ export default function BeeFellowshipPage() {
           </div>
         </section>
 
-        {/* Leadership */}
-        <section className="bg-white py-20 md:py-24">
+        {/* Fellowship leadership */}
+        <section className="bg-white py-20 md:py-28">
           <div className="mx-auto max-w-7xl px-6 md:px-10">
             <div className="max-w-3xl">
               <p className="mb-4 text-sm font-bold uppercase tracking-[0.2em] text-green">
-                Program leadership
+                Fellowship leadership
               </p>
 
               <h2 className="text-3xl font-bold text-maroon md:text-5xl">
-                Guided by purpose and technical responsibility.
+                The people guiding the fellowship.
               </h2>
+
+              <p className="mt-6 text-lg leading-relaxed text-ink/70">
+                The fellowship is guided by a leadership team responsible for
+                its overall direction, program implementation, and technical
+                integrity.
+              </p>
             </div>
 
-            <div className="mt-12 grid gap-6 md:grid-cols-2">
-              <div className="rounded-2xl border border-ink/10 p-8">
-                <p className="text-sm font-bold uppercase tracking-wider text-green">
-                  Program Manager and Lead Instructor
-                </p>
+            <div className="mt-14 grid gap-8 md:grid-cols-2">
+              {leadership.map((person) => (
+                <article
+                  key={person.name}
+                  className="overflow-hidden rounded-3xl border border-ink/10 bg-cream"
+                >
+                  <div className="relative aspect-[4/3] overflow-hidden bg-green/10">
+                    <Image
+                      src={`${imagePath}/${person.image}`}
+                      alt={`Portrait of ${person.name}`}
+                      fill
+                      sizes="(max-width: 768px) 100vw, 50vw"
+                      className="object-cover object-center"
+                    />
+                  </div>
 
-                <h3 className="mt-4 text-2xl font-bold text-maroon">
-                  Josh Hinojales
-                </h3>
+                  <div className="p-7 md:p-9">
+                    <p className="text-sm font-bold uppercase tracking-wider text-green">
+                      {person.role}
+                    </p>
 
-                <p className="mt-4 leading-relaxed text-ink/70">
-                  Responsible for program management, learning delivery, and
-                  technical guidance. He also oversees the care of Subang's
-                  stingless bee colonies in Siquijor.
-                </p>
-              </div>
+                    <h3 className="mt-3 text-2xl font-bold text-maroon md:text-3xl">
+                      {person.name}
+                    </h3>
 
-              <div className="rounded-2xl border border-ink/10 p-8">
-                <p className="text-sm font-bold uppercase tracking-wider text-green">
-                  Overall Supervision
-                </p>
+                    <p className="mt-4 leading-relaxed text-ink/70">
+                      {person.description}
+                    </p>
 
-                <h3 className="mt-4 text-2xl font-bold text-maroon">
-                  Peter John C. Enorio
-                </h3>
+                    <ContactLinks
+                      email={person.email}
+                      phone={person.phone}
+                    />
+                  </div>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
 
-                <p className="mt-4 leading-relaxed text-ink/70">
-                  Provides overall supervision and ensures that the fellowship
-                  remains aligned with Subang Philippines' mission, values, and
-                  community-based approach to sustainability.
-                </p>
+        {/* Program team */}
+        <section className="mx-auto max-w-7xl px-6 py-20 md:px-10 md:py-28">
+          <div className="max-w-3xl">
+            <p className="mb-4 text-sm font-bold uppercase tracking-[0.2em] text-green">
+              Program team
+            </p>
+
+            <h2 className="text-3xl font-bold text-maroon md:text-5xl">
+              The team behind the fellowship.
+            </h2>
+
+            <p className="mt-6 text-lg leading-relaxed text-ink/70">
+              A dedicated team supports the coordination, administration,
+              communications, safeguarding, and logistics of the Pioneer Batch
+              2027.
+            </p>
+          </div>
+
+          <div className="mt-14 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {team.map((person) => (
+              <article
+                key={person.name}
+                className="overflow-hidden rounded-2xl border border-ink/10 bg-white transition hover:-translate-y-1 hover:shadow-lg"
+              >
+                <div className="relative aspect-[4/3] overflow-hidden bg-green/10">
+                  <Image
+                    src={`${imagePath}/${person.image}`}
+                    alt={`Portrait of ${person.name}`}
+                    fill
+                    sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                    className="object-cover object-center"
+                  />
+                </div>
+
+                <div className="p-6">
+                  <p className="text-xs font-bold uppercase tracking-wider text-green">
+                    {person.role}
+                  </p>
+
+                  <h3 className="mt-2 text-xl font-bold text-maroon">
+                    {person.name}
+                  </h3>
+
+                  <p className="mt-4 text-sm leading-relaxed text-ink/70">
+                    {person.description}
+                  </p>
+
+                  <ContactLinks
+                    email={person.email}
+                    phone={person.phone}
+                  />
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        {/* Contact and inquiries */}
+        <section id="contact" className="bg-maroon py-20 text-cream md:py-28">
+          <div className="mx-auto grid max-w-7xl gap-12 px-6 md:grid-cols-2 md:items-center md:px-10">
+            <div>
+              <p className="mb-4 text-sm font-bold uppercase tracking-[0.2em] text-gold">
+                Get in touch
+              </p>
+
+              <h2 className="text-3xl font-bold leading-tight md:text-5xl">
+                Interested in becoming a BEE Fellow?
+              </h2>
+
+              <p className="mt-6 text-lg leading-relaxed text-cream/75">
+                For inquiries about the Pioneer Batch 2027, application
+                requirements, program activities, and other fellowship
+                concerns, you may reach the team through the contact details
+                provided on this page.
+              </p>
+
+              <p className="mt-6 leading-relaxed text-cream/70">
+                Applications open on December 6, 2026. Follow Subang
+                Philippines' official communication channels for the
+                application announcement and instructions.
+              </p>
+            </div>
+
+            <div className="rounded-3xl border border-gold/30 bg-white/5 p-8 md:p-10">
+              <p className="text-sm font-bold uppercase tracking-wider text-gold">
+                Fellowship inquiries
+              </p>
+
+              <h3 className="mt-3 text-2xl font-bold">
+                Bee Fellowship Program
+              </h3>
+
+              <p className="mt-4 leading-relaxed text-cream/70">
+                You may contact the program leadership or secretariat for
+                questions and clarifications.
+              </p>
+
+              <div className="mt-8 space-y-5">
+                <div>
+                  <p className="font-bold text-gold">
+                    Peter John C. Enorio
+                  </p>
+                  <p className="text-sm text-cream/70">
+                    Supervising Fellow
+                  </p>
+                  <a
+                    href="mailto:peterenorio@subangphilippines.org"
+                    className="mt-2 flex items-center gap-3 text-sm text-cream/80 transition hover:text-gold"
+                  >
+                    <Mail size={17} />
+                    peterenorio@subangphilippines.org
+                  </a>
+                  <a
+                    href="tel:09205487676"
+                    className="mt-2 flex items-center gap-3 text-sm text-cream/80 transition hover:text-gold"
+                  >
+                    <Phone size={17} />
+                    09205487676
+                  </a>
+                </div>
+
+                <div className="border-t border-white/15 pt-5">
+                  <p className="font-bold text-gold">
+                    Venice Dawn D. Girasol
+                  </p>
+                  <p className="text-sm text-cream/70">Secretariat</p>
+                  <a
+                    href="mailto:girasolvenice041810@gmail.com"
+                    className="mt-2 flex items-center gap-3 text-sm text-cream/80 transition hover:text-gold"
+                  >
+                    <Mail size={17} />
+                    girasolvenice041810@gmail.com
+                  </a>
+                  <a
+                    href="tel:09708218045"
+                    className="mt-2 flex items-center gap-3 text-sm text-cream/80 transition hover:text-gold"
+                  >
+                    <Phone size={17} />
+                    09708218045
+                  </a>
+                </div>
               </div>
             </div>
           </div>
@@ -591,10 +882,18 @@ export default function BeeFellowshipPage() {
               thrive.
             </p>
 
-            <div className="mt-10">
+            <div className="mt-10 flex flex-wrap justify-center gap-4">
+              <Link
+                href="#contact"
+                className="inline-flex items-center gap-3 rounded-full bg-gold px-7 py-4 font-semibold text-maroon transition hover:bg-white"
+              >
+                Contact the team
+                <ArrowRight size={18} />
+              </Link>
+
               <Link
                 href="/fellowships"
-                className="inline-flex items-center gap-3 rounded-full bg-gold px-7 py-4 font-semibold text-maroon transition hover:bg-white"
+                className="inline-flex items-center gap-3 rounded-full border border-white/40 px-7 py-4 font-semibold text-white transition hover:bg-white hover:text-green"
               >
                 Explore all fellowships
                 <ArrowRight size={18} />
