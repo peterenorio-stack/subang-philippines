@@ -867,15 +867,16 @@ export default function BeeFellowshipPage() {
             </p>
 
             <h2 className="text-3xl font-bold leading-tight md:text-5xl">
-              Without bees, there would be no farmers.
-            </h2>
+  Healthy Habitats. Thriving Bees. Resilient Communities.
+</h2>
 
             <p className="mx-auto mt-7 max-w-3xl text-lg leading-relaxed text-white/80">
-              The future of pollinators depends not only on those who care for
-              colonies, but also on communities that protect their habitats.
-              Through the Bee Fellowship Program, we hope to nurture a
-              generation that understands this responsibility and acts on it.
-            </p>
+  The future of pollinators depends on our collective responsibility to
+  protect biodiversity, restore habitats, and create environments where
+  both nature and communities can thrive. Through the Bee Fellowship
+  Program, we hope to nurture a generation that understands this
+  responsibility and turns knowledge into meaningful action.
+</p>
 
             <p className="mt-9 text-xl font-bold text-gold">
               Don't just keep bees. Let’s build an environment where bees can
