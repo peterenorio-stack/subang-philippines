@@ -13,6 +13,28 @@ export type Story = {
 
 export const stories: Story[] = [
 {
+  slug: "subang-leaders-resource-speakers-youth-good-governance-training-siquijor-2026",
+  type: "Press Release",
+  title: "Subang Philippines Leaders Share Perspectives on Governance at Siquijor Youth Leadership Training",
+  date: "December 5, 2026",
+  dateValue: "2026-12-05",
+  excerpt: "Subang Philippines Executive President Peter John C. Enorio and Executive Vice President Dyn Michael M. Lozana served as resource speakers during the Municipality of Siquijor's Leadership Training on Youth on Good Governance.",
+  body: [
+    "Subang Philippines Executive President Peter John C. Enorio and Executive Vice President Dyn Michael M. Lozana shared their perspectives on governance and youth leadership during the Leadership Training on Youth on Good Governance organized by the Local Youth Development Office (LYDO) of the Municipality of Siquijor on December 5, 2026, at Adyo Cove Beach Resort, Barangay Tambisan, Siquijor.",
+    "The training gathered members of the Local Youth Development Council (LYDC), student leaders, and representatives of various youth organizations to strengthen their understanding of good governance and their roles in community and organizational leadership.",
+    "Lozana opened the discussions with his session, Government vs. Governance, exploring the distinction between government as an institution and governance as the broader process through which decisions are made, implemented, and carried out with the participation of different stakeholders. He highlighted shared responsibility, institutional processes, and citizen participation as important elements of effective governance.",
+    "Enorio followed with a session on the Eight Pillars of Good Governance, discussing the principles and practices that enable institutions and organizations to become more transparent, inclusive, responsive, and accountable. Drawing from his experience in grassroots leadership, volunteerism, and community development, he connected these principles to the everyday responsibilities of young leaders, particularly in organizational management, collective decision-making, and community service.",
+    "He emphasized that leadership extends beyond positions and titles, underscoring the importance of integrity, meaningful participation, responsible decision-making, and placing the interests of the communities they serve at the center of their initiatives.",
+    "Together, the sessions offered complementary perspectives on governance, connecting its institutional foundations with the practical responsibilities of young people participating in community affairs and organizational leadership. The discussions reinforced that good governance is not confined to public institutions but is also reflected in how leaders and organizations make decisions, exercise responsibility, and serve others.",
+    "The training forms part of the Local Government Unit of Siquijor's efforts to strengthen the capacities of young leaders and encourage informed, responsible, and meaningful participation in local governance.",
+    "Through the engagement, Subang Philippines reaffirmed its commitment to youth development, civic participation, and community-centered leadership. The organization continues to support initiatives that equip young people with the knowledge, values, and practical competencies needed to contribute to inclusive and sustainable communities.",
+    "Good governance begins not only with the institutions we build, but also with the values and responsibilities we practice as leaders."
+  ],
+  image: "/assets/press/subang-leaders-youth-good-governance-training-siquijor-2026.jpg",
+  category: "Youth Leadership & Participation",
+  partner: "Local Youth Development Office (LYDO), Municipality of Siquijor"
+},
+{
   slug: "subang-siquijor-dole-project-angel-tree-childrens-welfare-san-juan-2026",
   type: "Project Story",
   title: "Subang - Province of Siquijor Joins DOLE in Promoting Children's Welfare Through Project Angel Tree",
