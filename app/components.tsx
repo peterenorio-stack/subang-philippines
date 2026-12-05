@@ -50,6 +50,19 @@ const teamNavigation = [
   },
 ];
 
+const fellowshipNavigation = [
+  {
+    label: "All Fellowships",
+    href: "/fellowships",
+    description: "Explore Subang's flagship fellowship programs.",
+  },
+  {
+    label: "Bee Fellowship Program",
+    href: "/fellowships/bee-fellowship",
+    description: "A youth fellowship for stingless bee conservation.",
+  },
+];
+
 const directNavigation = [
   { label: "Volunteer", href: "/volunteer" },
   { label: "Stories", href: "/stories" },
@@ -59,11 +72,13 @@ export function Header() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [mobileAboutOpen, setMobileAboutOpen] = useState(false);
   const [mobileTeamOpen, setMobileTeamOpen] = useState(false);
+  const [mobileFellowshipsOpen, setMobileFellowshipsOpen] = useState(false);
 
   function closeMenu() {
     setMenuOpen(false);
     setMobileAboutOpen(false);
     setMobileTeamOpen(false);
+    setMobileFellowshipsOpen(false);
   }
 
   return (
@@ -170,6 +185,60 @@ export function Header() {
 
                 <div className="grid grid-cols-4 gap-3">
                   {teamNavigation.map((item) => (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      className="group/item rounded-xl border border-maroon/10 p-4 transition-colors hover:bg-maroon hover:text-white"
+                    >
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="font-bold">{item.label}</span>
+
+                        <ArrowRight
+                          size={16}
+                          className="text-gold transition-transform group-hover/item:translate-x-1"
+                        />
+                      </div>
+
+                      <p className="mt-2 text-xs font-normal leading-5 text-ink/55 group-hover/item:text-white/70">
+                        {item.description}
+                      </p>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Fellowships Ribbon */}
+          <div className="group relative">
+            <button
+              type="button"
+              className="flex items-center gap-1 py-3 transition-opacity hover:opacity-80"
+              aria-haspopup="true"
+            >
+              Fellowships
+
+              <ChevronDown
+                size={15}
+                className="transition-transform duration-200 group-hover:rotate-180"
+              />
+            </button>
+
+            <div className="pointer-events-none absolute left-1/2 top-full z-50 w-[620px] -translate-x-1/2 translate-y-2 opacity-0 transition-all duration-200 group-hover:pointer-events-auto group-hover:translate-y-0 group-hover:opacity-100">
+              <div className="overflow-hidden rounded-b-2xl border-t-2 border-gold bg-cream p-6 text-maroon shadow-xl">
+                <div className="mb-4">
+                  <p className="text-xs font-bold uppercase tracking-[0.18em] text-green">
+                    Subang Fellowships
+                  </p>
+
+                  <p className="mt-1 text-sm font-normal leading-6 text-ink/65">
+                    Developing young leaders through meaningful learning,
+                    community engagement, and environmental stewardship.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  {fellowshipNavigation.map((item) => (
                     <Link
                       key={item.href}
                       href={item.href}
@@ -337,6 +406,56 @@ export function Header() {
               )}
             </div>
 
+            {/* Mobile Fellowships */}
+            <div className="border-b border-white/10">
+              <div className="flex items-center justify-between">
+                <Link
+                  href="/fellowships"
+                  onClick={closeMenu}
+                  className="py-4 text-base font-semibold"
+                >
+                  Fellowships
+                </Link>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setMobileFellowshipsOpen((open) => !open)
+                  }
+                  className="flex h-12 w-12 items-center justify-center"
+                  aria-label={
+                    mobileFellowshipsOpen
+                      ? "Collapse Fellowships submenu"
+                      : "Expand Fellowships submenu"
+                  }
+                  aria-expanded={mobileFellowshipsOpen}
+                >
+                  <ChevronDown
+                    size={19}
+                    className={`text-gold transition-transform duration-200 ${
+                      mobileFellowshipsOpen ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
+              </div>
+
+              {mobileFellowshipsOpen && (
+                <div className="mb-3 ml-4 border-l border-white/15 pl-4">
+                  {fellowshipNavigation.map((item) => (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={closeMenu}
+                      className="flex items-center justify-between py-3 text-sm font-semibold text-white/85"
+                    >
+                      <span>{item.label}</span>
+                      <ArrowRight size={16} className="text-gold" />
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </div>
+
             {/* Mobile Direct Navigation */}
             {directNavigation.map((item) => (
               <Link
@@ -394,6 +513,10 @@ export function Footer() {
 
           <Link className="block" href="/programs">
             Programs
+          </Link>
+
+          <Link className="block" href="/fellowships">
+            Fellowships
           </Link>
 
           <Link className="block" href="/leadership">
