@@ -21,6 +21,9 @@ export const metadata: Metadata = {
     "A Subang Philippines flagship youth fellowship for stingless bee conservation, biodiversity education, responsible meliponiculture, and habitat stewardship.",
 };
 
+// Replace this temporary URL with the actual Google Forms responder link.
+const applicationUrl = "https://forms.gle/BEExAMPLE2027";
+
 const imagePath = "/assets/fellowships/bee-fellowship/team";
 
 const sessions = [
@@ -204,28 +207,77 @@ export default function BeeFellowshipPage() {
       <Header />
 
       <main className="bg-cream text-ink">
-        {/* Application announcement */}
-        <section className="bg-gold text-maroon">
-          <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-5 px-6 py-6 text-center md:flex-row md:px-10 md:text-left">
+        {/* Application section */}
+        <section
+          id="application"
+          className="scroll-mt-24 bg-gold text-maroon"
+        >
+          <div className="mx-auto grid max-w-7xl items-center gap-10 px-6 py-14 md:grid-cols-2 md:px-10 md:py-20">
             <div>
-              <p className="text-xs font-bold uppercase tracking-[0.2em]">
+              <p className="text-sm font-bold uppercase tracking-[0.2em]">
                 Pioneer Batch 2027
               </p>
-              <h2 className="mt-1 text-xl font-bold md:text-2xl">
-                Applications open December 6, 2026!
+
+              <h2 className="mt-4 text-3xl font-bold leading-tight md:text-5xl">
+                Ready to become a Bee Fellow?
               </h2>
-              <p className="mt-1 text-sm text-maroon/75">
-                Your BEEginning starts here.
+
+              <p className="mt-6 max-w-xl text-lg leading-relaxed text-maroon/80">
+                Take part in a learning experience dedicated to stingless bee
+                conservation, biodiversity, and community-based environmental
+                stewardship. Join a generation working toward healthier
+                habitats and resilient communities.
+              </p>
+
+              <div className="mt-8 flex flex-wrap gap-4">
+                <a
+                  href={applicationUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-3 rounded-full bg-maroon px-7 py-4 font-semibold text-cream transition hover:bg-green"
+                >
+                  Apply Through Google Forms
+                  <ArrowRight size={18} />
+                </a>
+
+                <Link
+                  href="#pioneer-batch"
+                  className="inline-flex items-center gap-3 rounded-full border border-maroon/30 px-7 py-4 font-semibold text-maroon transition hover:bg-white/50"
+                >
+                  Program details
+                </Link>
+              </div>
+
+              <p className="mt-5 text-sm text-maroon/70">
+                You may scan the QR code or use the application button to
+                access the form.
               </p>
             </div>
 
-            <Link
-              href="#contact"
-              className="inline-flex shrink-0 items-center gap-3 rounded-full bg-maroon px-6 py-3 font-semibold text-cream transition hover:bg-green"
-            >
-              Application inquiries
-              <ArrowRight size={18} />
-            </Link>
+            <div className="flex justify-center">
+              <div className="w-full max-w-sm rounded-3xl bg-white p-6 text-center shadow-xl">
+                <p className="mb-5 text-lg font-bold text-maroon">
+                  Scan to Apply
+                </p>
+
+                <Image
+                  src="/assets/fellowships/bee-fellowship/application-qr.png"
+                  alt="QR code for the Bee Fellowship Program Pioneer Batch 2027 application form"
+                  width={500}
+                  height={500}
+                  className="mx-auto h-auto w-full max-w-[280px] object-contain"
+                  priority
+                />
+
+                <p className="mt-5 text-sm font-semibold text-maroon">
+                  Bee Fellowship Program
+                </p>
+
+                <p className="mt-1 text-sm text-ink/60">
+                  Pioneer Batch 2027
+                </p>
+              </div>
+            </div>
           </div>
         </section>
 
@@ -254,11 +306,18 @@ export default function BeeFellowshipPage() {
 
               <div className="mt-9 flex flex-wrap gap-4">
                 <Link
-                  href="#pioneer-batch"
+                  href="#application"
                   className="inline-flex items-center gap-3 rounded-full bg-gold px-7 py-4 font-semibold text-maroon transition hover:bg-white"
                 >
-                  Explore Pioneer Batch 2027
+                  Apply Now
                   <ArrowRight size={18} />
+                </Link>
+
+                <Link
+                  href="#pioneer-batch"
+                  className="inline-flex items-center gap-3 rounded-full border border-white/30 px-7 py-4 font-semibold text-white transition hover:bg-white hover:text-maroon"
+                >
+                  Explore the program
                 </Link>
               </div>
             </div>
@@ -683,7 +742,7 @@ export default function BeeFellowshipPage() {
                       alt={`Portrait of ${person.name}`}
                       fill
                       sizes="(max-width: 768px) 100vw, 50vw"
-                      className="object-cover object-center"
+                      className="object-contain object-center"
                     />
                   </div>
 
@@ -735,13 +794,13 @@ export default function BeeFellowshipPage() {
                 key={person.name}
                 className="overflow-hidden rounded-2xl border border-ink/10 bg-white transition hover:-translate-y-1 hover:shadow-lg"
               >
-                <div className="relative aspect-[4/3] overflow-hidden bg-green/10">
+                <div className="relative aspect-[3/4] overflow-hidden bg-green/10">
                   <Image
                     src={`${imagePath}/${person.image}`}
                     alt={`Portrait of ${person.name}`}
                     fill
                     sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                    className="object-cover object-center"
+                    className="object-contain object-center"
                   />
                 </div>
 
@@ -867,16 +926,17 @@ export default function BeeFellowshipPage() {
             </p>
 
             <h2 className="text-3xl font-bold leading-tight md:text-5xl">
-  Healthy Habitats. Thriving Bees. Resilient Communities.
-</h2>
+              Healthy Habitats. Thriving Bees. Resilient Communities.
+            </h2>
 
             <p className="mx-auto mt-7 max-w-3xl text-lg leading-relaxed text-white/80">
-  The future of pollinators depends on our collective responsibility to
-  protect biodiversity, restore habitats, and create environments where
-  both nature and communities can thrive. Through the Bee Fellowship
-  Program, we hope to nurture a generation that understands this
-  responsibility and turns knowledge into meaningful action.
-</p>
+              The future of pollinators depends on our collective responsibility
+              to protect biodiversity, restore habitats, and create
+              environments where both nature and communities can thrive.
+              Through the Bee Fellowship Program, we hope to nurture a
+              generation that understands this responsibility and turns
+              knowledge into meaningful action.
+            </p>
 
             <p className="mt-9 text-xl font-bold text-gold">
               Don't just keep bees. Let’s build an environment where bees can
@@ -885,10 +945,10 @@ export default function BeeFellowshipPage() {
 
             <div className="mt-10 flex flex-wrap justify-center gap-4">
               <Link
-                href="#contact"
+                href="#application"
                 className="inline-flex items-center gap-3 rounded-full bg-gold px-7 py-4 font-semibold text-maroon transition hover:bg-white"
               >
-                Contact the team
+                Apply Now
                 <ArrowRight size={18} />
               </Link>
 
