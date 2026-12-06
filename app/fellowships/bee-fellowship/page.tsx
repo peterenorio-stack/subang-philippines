@@ -794,7 +794,7 @@ export default function BeeFellowshipPage() {
                 key={person.name}
                 className="overflow-hidden rounded-2xl border border-ink/10 bg-white transition hover:-translate-y-1 hover:shadow-lg"
               >
-                <div className="relative aspect-[3/4] overflow-hidden bg-green/10">
+                <div className="relative aspect-square overflow-hidden bg-green/10">
                   <Image
                     src={`${imagePath}/${person.image}`}
                     alt={`Portrait of ${person.name}`}
