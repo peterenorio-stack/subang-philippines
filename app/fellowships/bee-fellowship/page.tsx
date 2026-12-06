@@ -22,7 +22,7 @@ export const metadata: Metadata = {
 };
 
 // Replace this temporary URL with the actual Google Forms responder link.
-const applicationUrl = "https://forms.gle/BEExAMPLE2027";
+const applicationUrl = "https://forms.gle/cdS3qNWEXQaWqMrL8";
 
 const imagePath = "/assets/fellowships/bee-fellowship/team";
 
