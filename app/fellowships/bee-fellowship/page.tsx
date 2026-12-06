@@ -736,13 +736,13 @@ export default function BeeFellowshipPage() {
                   key={person.name}
                   className="overflow-hidden rounded-3xl border border-ink/10 bg-cream"
                 >
-                  <div className="relative aspect-[3/4] overflow-hidden bg-green/10">
+                  <div className="relative aspect-square overflow-hidden bg-green/10">
                     <Image
                       src={`${imagePath}/${person.image}`}
                       alt={`Portrait of ${person.name}`}
                       fill
                       sizes="(max-width: 768px) 100vw, 50vw"
-                      className="object-contain object-center"
+                      className="object-cover object-center"
                     />
                   </div>
 
