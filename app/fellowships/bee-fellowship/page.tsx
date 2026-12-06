@@ -261,7 +261,7 @@ export default function BeeFellowshipPage() {
                 </p>
 
                 <Image
-                  src="/assets/fellowships/bee-fellowship/application-qr.png"
+                  src="/assets/fellowships/bee-fellowship/application-qr.jpg"
                   alt="QR code for the Bee Fellowship Program Pioneer Batch 2027 application form"
                   width={500}
                   height={500}
