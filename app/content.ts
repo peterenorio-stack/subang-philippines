@@ -13,6 +13,27 @@ export type Story = {
 
 export const stories: Story[] = [
 {
+  slug: "peter-enorio-graduates-agridam-youth-project-national-graduation-2026",
+  type: "Volunteer Story",
+  title: "Subang Philippines Executive President Graduates from AGRIDAM for Youth Project in Ilocos Norte",
+  date: "November 25, 2026",
+  dateValue: "2026-11-25",
+  excerpt: "Subang Philippines Executive President Peter John C. Enorio joined 1,760 young leaders and youth organization members from across the Philippines who graduated from the AGRIDAM for Youth Project during a national ceremony in Laoag City, Ilocos Norte.",
+  body: [
+    "Subang Philippines Executive President Peter John C. Enorio joined 1,760 young leaders and members of youth organizations from Luzon, Visayas, and Mindanao who graduated from the Agent for Risk and Damage Management (AGRIDAM) for Youth Project during a national ceremony held on November 25, 2026, in Laoag City, Ilocos Norte. The graduation marked an important milestone in strengthening youth participation in disaster risk reduction and management (DRRM), recognizing young people as active partners in building safer and more resilient communities.",
+    "The AGRIDAM for Youth Project was implemented through the collaboration of the Office of Civil Defense (OCD), National Youth Commission (NYC), Commission on Higher Education (CHED), and Technical Education and Skills Development Authority (TESDA). The initiative aims to equip young people with relevant knowledge and practical competencies in disaster preparedness and resilience, enabling them to contribute to risk reduction efforts within their organizations and communities.",
+    "Enorio's graduation followed his participation in the three-day AGRIDAM training held on July 21–23, 2026, in Dumaguete City, Negros Oriental. Organized by the NYC and co-implemented by the Department of National Defense - Office of Civil Defense (DND-OCD), the training gathered young leaders from across the Visayas under the theme, \"Empowering the Youth for Generational Resilience.\"",
+    "The training focused on Community-Based Disaster Risk Reduction and Management (CBDRRM), covering essential concepts and practices in preparedness, risk reduction, and community resilience. It emphasized the importance of developing young leaders who can help their communities anticipate, prepare for, and respond to disaster risks.",
+    "During the national graduation ceremony, OCD Civil Defense Administrator Undersecretary Harold N. Cabreros underscored the importance of recognizing young people not merely as beneficiaries of DRRM initiatives, but as active partners and leaders in building resilient communities. He encouraged the graduates to apply their learnings, lead by example, and inspire others to take part in disaster preparedness.",
+    "For Subang Philippines, Enorio's graduation adds to the organization's continuing efforts to strengthen its leadership and volunteer network through relevant learning opportunities. His additional knowledge and strengthened understanding of community-based disaster risk reduction and management can contribute to the organization's ongoing programs, initiatives, and advocacy for community preparedness and resilience.",
+    "Through its community-based initiatives and development programs, Subang Philippines continues to pursue its mission of transforming communities into safer, equitable, sustainable, and resilient communities. The organization recognizes that resilience requires sustained investment in knowledge, preparedness, local leadership, and meaningful community participation, particularly at the grassroots level.",
+    "As an AGRIDAM graduate, Enorio carries forward the responsibility of translating what he has learned into meaningful action, supporting efforts that enable young people and communities to become more informed, prepared, and resilient in the face of disaster risks."
+  ],
+  image: "/assets/stories/peter-enorio-agridam-youth-project-national-graduation-2026.jpg",
+  category: "Climate & Disaster Resilience",
+  partner: "National Youth Commission (NYC); Office of Civil Defense (OCD); Commission on Higher Education (CHED); Technical Education and Skills Development Authority (TESDA)"
+},
+{
   slug: "subang-leaders-resource-speakers-youth-good-governance-training-siquijor-2026",
   type: "Press Release",
   title: "Subang Philippines Leaders Share Perspectives on Governance at Siquijor Youth Leadership Training",
