@@ -162,7 +162,7 @@ const team = [
   {
     name: "Roel L. Dagohoy",
     role: "Logistics Officer",
-    image: "roel-dagohoy.jpg",
+    image: "roel-dagohoy.jpeg",
     description:
       "Supports logistical preparation, materials coordination, and operational requirements for fellowship activities.",
     email: "ahbita288@gmail.com",
