@@ -28,7 +28,7 @@ function hashRateLimitIdentifier(value: string, secret: string) {
   return createHmac("sha256", secret).update(value).digest("hex");
 }
 
-async function verifyTurnstile(token: string, remoteIp: string) {
+async function verifyTurnstile(token: string, remoteIp: string, expectedHost: string) {
   const secret = process.env.TURNSTILE_SECRET_KEY;
   if (!secret || !token) return false;
 
@@ -45,7 +45,11 @@ async function verifyTurnstile(token: string, remoteIp: string) {
 
   if (!response.ok) return false;
   const result = await response.json();
-  return result.success === true && result.action === "membership_application";
+  return (
+    result.success === true &&
+    result.action === "membership_application" &&
+    String(result.hostname || "").toLowerCase() === expectedHost.toLowerCase()
+  );
 }
 
 function getRequestIp(request: Request) {
@@ -201,7 +205,8 @@ export async function POST(request: Request) {
     // Verify the anti-bot token before allowing any database write.
     const requestIp = getRequestIp(request);
     const turnstileToken = String(body.turnstileToken || "");
-    if (!requestIp || !(await verifyTurnstile(turnstileToken, requestIp))) {
+    const requestHost = request.headers.get("host")?.split(":")[0] || "";
+    if (!requestIp || !requestHost || !(await verifyTurnstile(turnstileToken, requestIp, requestHost))) {
       return NextResponse.json(
         { error: "Please complete the human verification and try again.", diagnosticId },
         { status: 400 }
