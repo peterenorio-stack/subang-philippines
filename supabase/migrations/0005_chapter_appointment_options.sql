@@ -61,7 +61,7 @@ BEGIN
 
     v_is_president := public.is_subang_national_executive_president();
 
-    IF NOT v_is_president THEN
+    IF v_is_president IS NOT TRUE THEN
         SELECT EXISTS (
             SELECT 1
             FROM public.role_assignments AS assignment
@@ -108,7 +108,7 @@ BEGIN
       AND (
           position.title = 'Chapter Membership Officer'
           OR (
-              v_is_president
+              v_is_president IS TRUE
               AND position.title = v_leadership_title
           )
       )
