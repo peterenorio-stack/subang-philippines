@@ -112,7 +112,9 @@ export default function ChapterManager() {
 
   useEffect(() => { void loadData(); }, []);
 
-  const parentOptions = options.filter(o => o.option_type === "parent" && o.id);
+  const parentOptions = options.filter((o): o is Option & { id: string } =>
+    o.option_type === "parent" && o.id !== null
+  );
   const geographyOptions = options.filter((o): o is Option & { psgc_code: string } =>
     o.option_type === "geography" && o.psgc_code !== null
   );
