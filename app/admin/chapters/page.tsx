@@ -11,9 +11,13 @@ export default async function ChapterDirectoryPage() {
   return (
     <main className="min-h-screen bg-[#faf7f2]">
       <header className="border-b border-[#470112]/10 bg-white">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-5">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-5 py-5">
           <Link href="/" className="font-extrabold text-[#470112]">SUBANG PHILIPPINES</Link>
-          <form action="/admin/logout" method="post"><button className="text-sm font-bold text-[#470112] hover:text-[#00619F]">Sign out</button></form>
+          <nav className="flex items-center gap-4 text-sm font-bold text-[#470112]">
+            <Link href="/admin/chapters" className="text-[#00619F]">Chapter directory</Link>
+            <Link href="/admin/membership" className="hover:text-[#00619F]">Membership</Link>
+            <form action="/admin/logout" method="post"><button className="hover:text-[#00619F]">Sign out</button></form>
+          </nav>
         </div>
       </header>
       <div className="mx-auto max-w-7xl px-5 py-12">
