@@ -26,6 +26,8 @@ export default function ChapterMembershipWorkspace() {
   const [loadingRows, setLoadingRows] = useState(false);
   const [loadingDossier, setLoadingDossier] = useState(false);
   const [error, setError] = useState("");
+  const [actionMessage, setActionMessage] = useState("");
+  const [actionBusy, setActionBusy] = useState(false);
 
   const loadChapters = useCallback(async () => {
     setLoadingChapters(true); setError("");
@@ -54,6 +56,17 @@ export default function ChapterMembershipWorkspace() {
 
   useEffect(() => { void loadChapters(); }, [loadChapters]);
   useEffect(() => { void loadRows(); }, [loadRows]);
+
+  async function beginReview() {
+    if (!selectedId || app?.status !== "submitted" || actionBusy) return;
+    setActionBusy(true); setError(""); setActionMessage("");
+    const result = await supabase.rpc("begin_membership_application_review", { p_application_id: selectedId });
+    setActionBusy(false);
+    if (result.error) { setError(result.error.message); return; }
+    setActionMessage("Application review has been started. The database recorded the status change and processing event.");
+    await openDossier(selectedId);
+    await loadRows();
+  }
 
   async function openDossier(id: string) {
     setSelectedId(id); setDossier(null); setLoadingDossier(true); setError("");
@@ -111,7 +124,8 @@ export default function ChapterMembershipWorkspace() {
         {!selectedId ? <div className="py-12 text-center"><p className="font-bold text-[#470112]">Chapter application dossier</p><p className="mt-2 text-sm text-[#241b1d]/55">Choose an application to inspect its processing history.</p></div>
         : loadingDossier ? <p className="py-12 text-center text-sm text-[#241b1d]/55">Loading chapter dossier…</p>
         : app ? <div className="space-y-5">
-          <div><p className="text-xs font-extrabold uppercase tracking-[.15em] text-[#00619F]">Chapter dossier</p><h2 className="mt-2 text-xl font-extrabold text-[#470112]">{applicant.full_name ?? "Applicant"}</h2><p className="mt-1 text-sm text-[#241b1d]/55">{app.application_number}</p><span className="mt-3 inline-block rounded-full bg-[#f3eee8] px-3 py-1 text-xs font-semibold text-[#470112]">{label(app.status)}</span></div>
+          <div><p className="text-xs font-extrabold uppercase tracking-[.15em] text-[#00619F]">Chapter dossier</p><h2 className="mt-2 text-xl font-extrabold text-[#470112]">{applicant.full_name ?? "Applicant"}</h2><p className="mt-1 text-sm text-[#241b1d]/55">{app.application_number}</p><span className="mt-3 inline-block rounded-full bg-[#f3eee8] px-3 py-1 text-xs font-semibold text-[#470112]">{label(app.status)}</span>{app.status === "submitted" && <div className="mt-4"><button type="button" onClick={() => void beginReview()} disabled={actionBusy} className="bg-[#470112] px-4 py-3 text-sm font-bold text-white disabled:opacity-50">{actionBusy ? "Starting review…" : "Begin application review"}</button><p className="mt-2 text-xs leading-5 text-[#241b1d]/50">The database checks your active profile, chapter processing permission, and that you are not the applicant before allowing this action.</p></div>}</div>
+          {actionMessage && <p role="status" className="border border-green-200 bg-green-50 px-3 py-3 text-sm text-green-800">{actionMessage}</p>}
           <Section title="Application overview"><dl className="grid grid-cols-2 gap-3 text-sm">
             <div><dt className="text-xs text-[#241b1d]/50">Chapter</dt><dd className="mt-1 font-semibold">{app.chapter_name ?? "—"}</dd></div>
             <div><dt className="text-xs text-[#241b1d]/50">Chapter level</dt><dd className="mt-1 font-semibold">{label(app.chapter_level)}</dd></div>
