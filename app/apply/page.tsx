@@ -28,6 +28,7 @@ declare global {
         }
       ) => string;
       remove: (widgetId: string) => void;
+      reset: (widgetId: string) => void;
     };
   }
 }
@@ -195,6 +196,7 @@ export default function ApplyPage() {
   const [emailSent, setEmailSent] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState("");
   const turnstileContainerRef = useRef<HTMLDivElement>(null);
+  const turnstileWidgetIdRef = useRef<string | null>(null);
   const turnstileSiteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
 
   useEffect(() => {
@@ -229,6 +231,7 @@ export default function ApplyPage() {
         "expired-callback": () => setTurnstileToken(""),
         "error-callback": () => setTurnstileToken(""),
       });
+      turnstileWidgetIdRef.current = widgetId;
     };
 
     const existingScript = document.getElementById(scriptId) as HTMLScriptElement | null;
@@ -250,6 +253,7 @@ export default function ApplyPage() {
       cancelled = true;
       existingScript?.removeEventListener("load", renderWidget);
       if (widgetId && window.turnstile) window.turnstile.remove(widgetId);
+      turnstileWidgetIdRef.current = null;
     };
   }, [turnstileSiteKey]);
 
@@ -279,6 +283,10 @@ export default function ApplyPage() {
           result?.error ||
             "Unable to submit your application. Please review your information and try again."
         );
+        setTurnstileToken("");
+        if (turnstileWidgetIdRef.current && window.turnstile) {
+          window.turnstile.reset(turnstileWidgetIdRef.current);
+        }
         setSubmitting(false);
         return;
       }
@@ -291,6 +299,10 @@ export default function ApplyPage() {
     } catch (submissionError) {
       console.error("Application submission error:", submissionError);
 
+      setTurnstileToken("");
+      if (turnstileWidgetIdRef.current && window.turnstile) {
+        window.turnstile.reset(turnstileWidgetIdRef.current);
+      }
       setSubmitting(false);
       setError(
         "We could not connect to the application service. Please try again later."
