@@ -58,7 +58,7 @@ export default function ChapterMembershipWorkspace() {
   useEffect(() => { void loadRows(); }, [loadRows]);
 
   async function beginReview() {
-    if (!selectedId || app?.status !== "submitted" || actionBusy) return;
+    if (!selectedId || dossier?.application?.status !== "submitted" || actionBusy) return;
     setActionBusy(true); setError(""); setActionMessage("");
     const result = await supabase.rpc("begin_membership_application_review", { p_application_id: selectedId });
     setActionBusy(false);
