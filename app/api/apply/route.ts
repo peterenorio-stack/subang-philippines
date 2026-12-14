@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
+import { createHmac } from "node:crypto";
 import { Resend } from "resend";
 import { generateApplicationPdf } from "@/lib/generateApplicationPdf";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 
 export const runtime = "nodejs";
 
-function getSupabase() {
+function getPublicSupabase() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !anonKey) throw new Error("Supabase is not configured.");
@@ -14,9 +15,50 @@ function getSupabase() {
   });
 }
 
+function getAdminSupabase() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !serviceRoleKey) throw new Error("Application service is not configured.");
+  return createSupabaseClient(url, serviceRoleKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
+
+function hashRateLimitIdentifier(value: string, secret: string) {
+  return createHmac("sha256", secret).update(value).digest("hex");
+}
+
+async function verifyTurnstile(token: string, remoteIp: string) {
+  const secret = process.env.TURNSTILE_SECRET_KEY;
+  if (!secret || !token) return false;
+
+  const form = new URLSearchParams({
+    secret,
+    response: token,
+    remoteip: remoteIp,
+  });
+
+  const response = await fetch(
+    "https://challenges.cloudflare.com/turnstile/v0/siteverify",
+    { method: "POST", body: form, cache: "no-store" }
+  );
+
+  if (!response.ok) return false;
+  const result = await response.json();
+  return result.success === true && result.action === "membership_application";
+}
+
+function getRequestIp(request: Request) {
+  const forwarded =
+    request.headers.get("x-vercel-forwarded-for") ||
+    request.headers.get("x-forwarded-for") ||
+    request.headers.get("x-real-ip");
+  return forwarded?.split(",")[0]?.trim() || "";
+}
+
 export async function GET() {
   try {
-    const supabase = getSupabase();
+    const supabase = getPublicSupabase();
     const { data, error } = await supabase.rpc("get_public_membership_chapters");
     if (error) {
       console.error("Unable to load public membership chapters:", error.message);
@@ -124,6 +166,7 @@ export async function POST(request: Request) {
       "consentSignature",
       "consentDate",
       "privacyConsent",
+      "turnstileToken",
     ];
 
     const missingFields = requiredFields.filter((field) => {
@@ -155,13 +198,60 @@ export async function POST(request: Request) {
 
     console.log(`[${diagnosticId}] Required field validation passed.`);
 
-    // Persist the application first. Email and PDF delivery are supplementary;
-    // a mail-service failure must never cause an applicant to submit twice.
-    const supabase = getSupabase();
+    // Verify the anti-bot token before allowing any database write.
+    const requestIp = getRequestIp(request);
+    const turnstileToken = String(body.turnstileToken || "");
+    if (!requestIp || !(await verifyTurnstile(turnstileToken, requestIp))) {
+      return NextResponse.json(
+        { error: "Please complete the human verification and try again.", diagnosticId },
+        { status: 400 }
+      );
+    }
+
+    const rateLimitSecret = process.env.APPLICATION_RATE_LIMIT_SECRET;
+    if (!rateLimitSecret) {
+      console.error(`[${diagnosticId}] Application rate-limit secret is not configured.`);
+      return NextResponse.json(
+        { error: "The application service is temporarily unavailable. Please try again later.", diagnosticId },
+        { status: 503 }
+      );
+    }
+
+    // Use a server-only service credential after bot verification. The public
+    // anon key cannot invoke the application submission RPC after migration 0010.
+    const supabase = getAdminSupabase();
     const preferredChapterUnitId = String(body.preferredChapterUnitId || "");
     const submittedDetails = { ...body };
     delete submittedDetails.website;
     delete submittedDetails.preferredChapterUnitId;
+    delete submittedDetails.turnstileToken;
+
+    const ipHash = hashRateLimitIdentifier(requestIp, rateLimitSecret);
+    const emailHash = hashRateLimitIdentifier(
+      String(body.emailAddress).trim().toLowerCase(),
+      rateLimitSecret
+    );
+
+    const { data: rateLimit, error: rateLimitError } = await supabase.rpc(
+      "consume_public_application_rate_limit",
+      { p_ip_hash: ipHash, p_email_hash: emailHash }
+    );
+
+    if (rateLimitError || !rateLimit?.[0]) {
+      console.error(`[${diagnosticId}] Rate-limit service failed:`, rateLimitError?.message);
+      return NextResponse.json(
+        { error: "The application service is temporarily unavailable. Please try again later.", diagnosticId },
+        { status: 503 }
+      );
+    }
+
+    if (!rateLimit[0].allowed) {
+      const retryAfter = Math.max(1, Number(rateLimit[0].retry_after_seconds) || 3600);
+      return NextResponse.json(
+        { error: "Too many application attempts. Please wait before trying again.", diagnosticId },
+        { status: 429, headers: { "Retry-After": String(retryAfter) } }
+      );
+    }
 
     const { data: submission, error: submissionError } = await supabase.rpc(
       "submit_public_membership_application",
