@@ -70,12 +70,6 @@ const levelLabels: Record<string, string> = {
   municipal: "Municipal",
 };
 
-const geographicLabels: Record<string, string> = {
-  province: "Province",
-  city: "City",
-  municipality: "Municipality",
-};
-
 export default function ChapterManager() {
   const supabase = useMemo(() => createClient(), []);
   const [chapters, setChapters] = useState<Chapter[]>([]);
