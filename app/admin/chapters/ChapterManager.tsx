@@ -74,6 +74,12 @@ type FormState = {
   cityClass: string;
 };
 
+function localDateInputValue() {
+  const now = new Date();
+  const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
+  return local.toISOString().slice(0, 10);
+}
+
 const emptyForm: FormState = {
   id: null, name: "", code: "", chapterType: "community",
   level: "provincial", parentId: "", geographyCode: "", cityClass: "",
@@ -455,7 +461,7 @@ export default function ChapterManager() {
               </label>
               <label className="block text-sm font-bold text-[#241b1d]">
                 Start date
-                <input required type="date" value={appointmentStartsOn} onChange={e => setAppointmentStartsOn(e.target.value)} className="mt-2 w-full border border-[#470112]/20 px-4 py-3 font-normal" />
+                <input required type="date" min={localDateInputValue()} value={appointmentStartsOn} onChange={e => setAppointmentStartsOn(e.target.value)} className="mt-2 w-full border border-[#470112]/20 px-4 py-3 font-normal" />
               </label>
               <label className="block text-sm font-bold text-[#241b1d]">
                 End date <span className="font-normal text-[#241b1d]/50">(optional)</span>
