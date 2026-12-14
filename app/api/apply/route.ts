@@ -174,7 +174,7 @@ export async function POST(request: Request) {
     if (submissionError || !submission) {
       console.error(`[${diagnosticId}] Database submission failed:`, submissionError?.message);
       return NextResponse.json(
-        { error: submissionError?.message || "Unable to record your application. Please try again later.", diagnosticId },
+        { error: "We could not record your application. Please try again later or contact Subang support.", diagnosticId },
         { status: 400 }
       );
     }
@@ -218,12 +218,13 @@ export async function POST(request: Request) {
         "",
     };
 
+    let pdfGenerated = false;
     const emailResult = async (emailSent: boolean) =>
       NextResponse.json({
         success: true,
         applicationReference,
         submissionDate,
-        pdfGenerated: emailSent,
+        pdfGenerated,
         emailSent,
         diagnosticId,
         message: "Application submitted successfully.",
@@ -243,6 +244,7 @@ export async function POST(request: Request) {
     try {
       pdfBytes = await generateApplicationPdf(applicationData);
 
+      pdfGenerated = true;
       console.log(`[${diagnosticId}] PDF generated successfully.`, {
         pdfSizeBytes: pdfBytes.length,
       });
