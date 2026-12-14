@@ -40,7 +40,13 @@ async function verifyTurnstile(token: string, remoteIp: string, expectedHost: st
 
   const response = await fetch(
     "https://challenges.cloudflare.com/turnstile/v0/siteverify",
-    { method: "POST", body: form, cache: "no-store" }
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: form,
+      cache: "no-store",
+      signal: AbortSignal.timeout(10000),
+    }
   );
 
   if (!response.ok) return false;
