@@ -399,6 +399,14 @@ export default function ChapterManager() {
               <span className="mt-1 block text-xs font-normal text-[#241b1d]/50">Use the required prefix {suggestedCode}. The code must be unique.</span>
             </label>}
             <label className="block text-sm font-bold text-[#241b1d]">
+              Parent organizational unit
+              <select required value={form.parentId} onChange={e => setForm(current => ({ ...current, parentId: e.target.value, geographyCode: "" }))} className="mt-2 w-full border border-[#470112]/20 bg-white px-4 py-3 font-normal">
+                <option value="">Select parent unit</option>
+                {parentOptions.map(parent => <option key={parent.id} value={parent.id}>{parent.name} · {parent.code}</option>)}
+              </select>
+              <span className="mt-1 block text-xs font-normal text-[#241b1d]/50">Select the parent first. Geographic choices will be limited to its province or area.</span>
+            </label>
+            <label className="block text-sm font-bold text-[#241b1d]">
               Geographic assignment
               <select required value={form.geographyCode} onChange={e => {
                 const geo = geographyOptions.find(o => o.psgc_code === e.target.value);
@@ -407,14 +415,6 @@ export default function ChapterManager() {
                 <option value="">Select {form.level === "provincial" ? "province" : form.level === "city" ? "city" : form.level === "municipal" ? "municipality" : "school location"}</option>
                 {expectedGeographies.map(geo => <option key={geo.psgc_code} value={geo.psgc_code}>{geo.name} ({geo.psgc_code})</option>)}
               </select>
-            </label>
-            <label className="block text-sm font-bold text-[#241b1d]">
-              Parent organizational unit
-              <select required value={form.parentId} onChange={e => setForm(current => ({ ...current, parentId: e.target.value, geographyCode: "" }))} className="mt-2 w-full border border-[#470112]/20 bg-white px-4 py-3 font-normal">
-                <option value="">Select parent unit</option>
-                {parentOptions.map(parent => <option key={parent.id} value={parent.id}>{parent.name} · {parent.code}</option>)}
-              </select>
-              <span className="mt-1 block text-xs font-normal text-[#241b1d]/50">The database validates the correct hierarchy before saving.</span>
             </label>
             {form.level === "city" && (
               <label className="block text-sm font-bold text-[#241b1d] md:col-span-2">
