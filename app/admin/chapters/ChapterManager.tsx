@@ -20,6 +20,15 @@ type Chapter = {
   appointment_status: string | null;
 };
 
+type InactiveChapter = {
+  id: string;
+  code: string;
+  name: string;
+  chapter_level: string;
+  geographic_psgc_code: string;
+  parent_id: string;
+};
+
 type Option = {
   option_type: "parent" | "geography";
   id: string | null;
@@ -71,6 +80,7 @@ export default function ChapterManager() {
   const supabase = useMemo(() => createClient(), []);
   const [chapters, setChapters] = useState<Chapter[]>([]);
   const [options, setOptions] = useState<Option[]>([]);
+  const [inactiveChapters, setInactiveChapters] = useState<InactiveChapter[]>([]);
   const [form, setForm] = useState<FormState>(emptyForm);
   const [showForm, setShowForm] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -81,9 +91,10 @@ export default function ChapterManager() {
   async function loadData() {
     setLoading(true);
     setError("");
-    const [directoryResult, optionsResult] = await Promise.all([
+    const [directoryResult, optionsResult, inactiveResult] = await Promise.all([
       supabase.rpc("get_chapter_directory"),
       supabase.rpc("get_chapter_management_options"),
+      supabase.rpc("get_inactive_chapters_for_management"),
     ]);
     if (directoryResult.error) {
       setError(directoryResult.error.message);
@@ -96,8 +107,12 @@ export default function ChapterManager() {
       setLoading(false);
       return;
     }
+    if (inactiveResult.error) {
+      setError("The inactive chapter recovery list could not be loaded. Apply the latest chapter management database setup. " + inactiveResult.error.message);
+    }
     setChapters((directoryResult.data ?? []) as Chapter[]);
     setOptions((optionsResult.data ?? []) as Option[]);
+    setInactiveChapters((inactiveResult.data ?? []) as InactiveChapter[]);
     setLoading(false);
   }
 
@@ -183,6 +198,27 @@ export default function ChapterManager() {
     setNotice(form.id ? "Chapter details updated." : "Chapter registered successfully.");
     setShowForm(false);
     setForm(emptyForm);
+    await loadData();
+  }
+
+  async function reactivate(chapter: InactiveChapter) {
+    const reason = window.prompt("Enter the reason for reactivating " + chapter.name + ". This will be recorded in the audit log.");
+    if (reason === null) return;
+    if (!reason.trim()) {
+      setError("A reason is required. The chapter was not reactivated.");
+      return;
+    }
+    setError("");
+    setNotice("");
+    const result = await supabase.rpc("reactivate_chapter", {
+      p_chapter_id: chapter.id,
+      p_reason: reason.trim(),
+    });
+    if (result.error) {
+      setError(result.error.message);
+      return;
+    }
+    setNotice(chapter.name + " has been reactivated.");
     await loadData();
   }
 
@@ -305,6 +341,20 @@ export default function ChapterManager() {
             </table>
           </div>
         )}
+      {inactiveChapters.length > 0 && (
+        <section className="mt-10">
+          <h2 className="text-xl font-extrabold text-[#470112]">Inactive chapters</h2>
+          <p className="mt-2 text-sm text-[#241b1d]/55">These chapters can be restored by an authorized organization manager. The database rechecks their hierarchy and prevents duplicate active assignments.</p>
+          <div className="mt-4 divide-y divide-[#470112]/10 border border-[#470112]/10 bg-white">
+            {inactiveChapters.map(chapter => (
+              <div key={chapter.id} className="flex flex-col justify-between gap-3 px-5 py-4 sm:flex-row sm:items-center">
+                <div><p className="font-bold text-[#470112]">{chapter.name}</p><p className="mt-1 text-xs text-[#241b1d]/50">{chapter.code} · {levelLabels[chapter.chapter_level] ?? chapter.chapter_level} · {chapter.geographic_psgc_code}</p></div>
+                <button onClick={() => void reactivate(chapter)} className="w-fit border border-[#045B01]/25 px-4 py-2 text-xs font-extrabold text-[#045B01]">Reactivate</button>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
       <p className="mt-8 text-xs text-[#241b1d]/45">Changes are submitted through permission-checked database functions and recorded in the organizational audit trail where applicable.</p>
     </div>
   );
