@@ -1201,7 +1201,7 @@ export default function ApplyPage() {
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
                   <button
                     type="submit"
-                    disabled={submitting}
+                    disabled={submitting || !turnstileToken}
                     aria-busy={submitting}
                     className="inline-flex items-center justify-center gap-2 bg-gold px-7 py-4 font-extrabold text-ink transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
                   >
