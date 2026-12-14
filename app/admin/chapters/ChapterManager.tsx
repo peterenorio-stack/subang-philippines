@@ -20,6 +20,23 @@ type Chapter = {
   appointment_status: string | null;
 };
 
+type ChapterDirectoryRow = {
+  chapter_id: string;
+  chapter_code: string;
+  chapter_name: string;
+  chapter_type: string;
+  chapter_level: string;
+  city_classification: string | null;
+  geographic_psgc_code: string;
+  geographic_name: string;
+  parent_unit_id: string;
+  parent_unit_name: string;
+  is_active: boolean;
+  officer_name: string | null;
+  position_title: string | null;
+  appointment_status: string | null;
+};
+
 type InactiveChapter = {
   id: string;
   code: string;
@@ -97,14 +114,44 @@ export default function ChapterManager() {
     }
     if (optionsResult.error) {
       setError("Chapter options are not available yet. The database setup step is required before this screen can register or edit chapters. " + optionsResult.error.message);
-      setChapters((directoryResult.data ?? []) as Chapter[]);
+      setChapters(((directoryResult.data ?? []) as ChapterDirectoryRow[]).map(row => ({
+        id: row.chapter_id,
+        code: row.chapter_code,
+        name: row.chapter_name,
+        chapter_type: row.chapter_type,
+        chapter_level: row.chapter_level,
+        city_classification: row.city_classification,
+        geographic_psgc_code: row.geographic_psgc_code,
+        geographic_name: row.geographic_name,
+        parent_id: row.parent_unit_id,
+        parent_name: row.parent_unit_name,
+        is_active: row.is_active,
+        officer_name: row.officer_name,
+        position_name: row.position_title,
+        appointment_status: row.appointment_status,
+      })));
       setLoading(false);
       return;
     }
     if (inactiveResult.error) {
       setError("The inactive chapter recovery list could not be loaded. Apply the latest chapter management database setup. " + inactiveResult.error.message);
     }
-    setChapters((directoryResult.data ?? []) as Chapter[]);
+    setChapters(((directoryResult.data ?? []) as ChapterDirectoryRow[]).map(row => ({
+        id: row.chapter_id,
+        code: row.chapter_code,
+        name: row.chapter_name,
+        chapter_type: row.chapter_type,
+        chapter_level: row.chapter_level,
+        city_classification: row.city_classification,
+        geographic_psgc_code: row.geographic_psgc_code,
+        geographic_name: row.geographic_name,
+        parent_id: row.parent_unit_id,
+        parent_name: row.parent_unit_name,
+        is_active: row.is_active,
+        officer_name: row.officer_name,
+        position_name: row.position_title,
+        appointment_status: row.appointment_status,
+      })));
     setOptions((optionsResult.data ?? []) as Option[]);
     setInactiveChapters((inactiveResult.data ?? []) as InactiveChapter[]);
     setLoading(false);
