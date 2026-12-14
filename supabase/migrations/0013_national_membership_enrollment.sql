@@ -51,7 +51,6 @@ FOR EACH STATEMENT
 EXECUTE FUNCTION public.prevent_membership_enrollment_history_mutation();
 
 REVOKE ALL ON TABLE public.membership_enrollments FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON SEQUENCE public.membership_enrollments_id_seq FROM PUBLIC, anon, authenticated;
 
 CREATE OR REPLACE FUNCTION public.enroll_membership_direct(
     p_enrollment_type text,
@@ -113,7 +112,7 @@ BEGIN
         RAISE EXCEPTION 'The required national membership approval permission is missing.';
     END IF;
 
-    IF p_enrollment_type NOT IN ('legacy', 'direct') THEN
+    IF p_enrollment_type IS NULL OR p_enrollment_type NOT IN ('legacy', 'direct') THEN
         RAISE EXCEPTION 'Enrollment type must be legacy or direct.';
     END IF;
 
