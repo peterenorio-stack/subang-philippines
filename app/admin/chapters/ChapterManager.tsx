@@ -53,6 +53,7 @@ type Option = {
   name: string;
   unit_type: string | null;
   psgc_code: string | null;
+  parent_psgc_code: string | null;
   geographic_level: string | null;
   city_classification: string | null;
 };
@@ -186,11 +187,14 @@ export default function ChapterManager() {
   const geographyOptions = options.filter((o): o is Option & { psgc_code: string } =>
     o.option_type === "geography" && o.psgc_code !== null
   );
+  const selectedParent = parentOptions.find(o => o.id === form.parentId);
   const expectedGeographies = geographyOptions.filter(o => {
-    if (form.level === "provincial") return o.geographic_level === "province";
-    if (form.level === "city") return o.geographic_level === "city";
-    if (form.level === "municipal") return o.geographic_level === "municipality";
-    return o.geographic_level === "city" || o.geographic_level === "municipality";
+    const matchesLevel = form.level === "provincial" ? o.geographic_level === "province" :
+      form.level === "city" ? o.geographic_level === "city" :
+      form.level === "municipal" ? o.geographic_level === "municipality" :
+      o.geographic_level === "city" || o.geographic_level === "municipality";
+    const parentGeographyCode = selectedParent?.psgc_code;
+    return matchesLevel && (!parentGeographyCode || o.parent_psgc_code === parentGeographyCode);
   });
 
   function openCreate() {
@@ -406,7 +410,7 @@ export default function ChapterManager() {
             </label>
             <label className="block text-sm font-bold text-[#241b1d]">
               Parent organizational unit
-              <select required value={form.parentId} onChange={e => updateField("parentId", e.target.value)} className="mt-2 w-full border border-[#470112]/20 bg-white px-4 py-3 font-normal">
+              <select required value={form.parentId} onChange={e => setForm(current => ({ ...current, parentId: e.target.value, geographyCode: "" }))} className="mt-2 w-full border border-[#470112]/20 bg-white px-4 py-3 font-normal">
                 <option value="">Select parent unit</option>
                 {parentOptions.map(parent => <option key={parent.id} value={parent.id}>{parent.name} · {parent.code}</option>)}
               </select>
