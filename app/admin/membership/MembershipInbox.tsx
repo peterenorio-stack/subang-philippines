@@ -66,6 +66,7 @@ export default function MembershipInbox() {
   const [error, setError] = useState("");
   const [selectedId, setSelectedId] = useState("");
   const [dossier, setDossier] = useState<Dossier | null>(null);
+  const [privateDetails, setPrivateDetails] = useState<Record<string, unknown> | null>(null);
   const [dossierLoading, setDossierLoading] = useState(false);
 
   const loadApplications = useCallback(async () => {
@@ -90,17 +91,24 @@ export default function MembershipInbox() {
   async function openDossier(applicationId: string) {
     setSelectedId(applicationId);
     setDossier(null);
+    setPrivateDetails(null);
     setDossierLoading(true);
     setError("");
-    const { data, error: rpcError } = await supabase.rpc("get_hr_membership_application_dossier", {
-      p_application_id: applicationId,
-    });
+    const [dossierResult, detailsResult] = await Promise.all([
+      supabase.rpc("get_hr_membership_application_dossier", {
+        p_application_id: applicationId,
+      }),
+      supabase.rpc("get_hr_membership_application_details", {
+        p_application_id: applicationId,
+      }),
+    ]);
     setDossierLoading(false);
-    if (rpcError) {
-      setError(rpcError.message);
+    if (dossierResult.error || detailsResult.error) {
+      setError(dossierResult.error?.message ?? detailsResult.error?.message ?? "Unable to load the secure application dossier.");
       return;
     }
-    setDossier((data ?? null) as Dossier | null);
+    setDossier((dossierResult.data ?? null) as Dossier | null);
+    setPrivateDetails((detailsResult.data ?? null) as Record<string, unknown> | null);
   }
 
   const application = dossier?.application;
@@ -199,6 +207,20 @@ export default function MembershipInbox() {
                 {application.decision_reason && <p className="mt-3 text-sm"><strong>Decision reason:</strong> {application.decision_reason}</p>}
                 {application.withdrawal_reason && <p className="mt-3 text-sm"><strong>Withdrawal reason:</strong> {application.withdrawal_reason}</p>}
                 {application.reapplication_eligible_on && <p className="mt-3 text-sm"><strong>Eligible to reapply:</strong> {application.reapplication_eligible_on}</p>}
+              </Section>
+              <Section title="Confidential applicant information">
+                {privateDetails ? (
+                  <dl className="grid gap-3 text-sm sm:grid-cols-2">
+                    {Object.entries(privateDetails).filter(([key]) => !["declarationAgreement", "privacyConsent", "website"].includes(key)).map(([key, value]) => (
+                      <div key={key} className="min-w-0">
+                        <dt className="text-xs font-semibold text-[#241b1d]/50">{key.replace(/([A-Z])/g, " $1").replace(/^./, letter => letter.toUpperCase())}</dt>
+                        <dd className="mt-1 break-words whitespace-pre-wrap font-medium text-[#241b1d]/85">{Array.isArray(value) ? value.join(", ") : String(value ?? "—")}</dd>
+                      </div>
+                    ))}
+                    <div><dt className="text-xs font-semibold text-[#241b1d]/50">Declaration confirmed</dt><dd className="mt-1 font-medium">Yes</dd></div>
+                    <div><dt className="text-xs font-semibold text-[#241b1d]/50">Privacy consent confirmed</dt><dd className="mt-1 font-medium">Yes</dd></div>
+                  </dl>
+                ) : <EmptyRows>Private applicant details are unavailable.</EmptyRows>}
               </Section>
               <Section title="Assessments">
                 {assessments.length ? <div className="space-y-3">{assessments.map((item: any) => <div key={item.assessment_id} className="border-l-2 border-[#00619F]/30 pl-3 text-sm"><p className="font-bold">{prettyStatus(item.assessment_type)} · {prettyStatus(item.outcome)}</p><p className="text-xs text-[#241b1d]/50">{item.assessor_name} · {item.assessment_date ?? "Date not recorded"}</p>{item.findings && <p className="mt-1 whitespace-pre-wrap text-[#241b1d]/70">{item.findings}</p>}</div>)}</div> : <EmptyRows>No assessments recorded.</EmptyRows>}
