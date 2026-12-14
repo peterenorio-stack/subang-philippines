@@ -453,11 +453,17 @@ export default function ChapterManager() {
                 </select>
               </label>
               <label className="block text-sm font-bold text-[#241b1d]">
-                Position
+                Appointment role
                 <select required value={appointmentPositionId} onChange={e => setAppointmentPositionId(e.target.value)} className="mt-2 w-full border border-[#470112]/20 bg-white px-4 py-3 font-normal">
-                  <option value="">Select a position</option>
-                  {appointmentOptions.filter(option => option.option_type === "position").map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
+                  <option value="">Select an appointment role</option>
+                  <optgroup label="Chapter leadership">
+                    {appointmentOptions.filter(option => option.option_type === "position" && option.label !== "Chapter Membership Officer").map(option => <option key={option.id} value={option.id}>{option.label} · Chapter head</option>)}
+                  </optgroup>
+                  <optgroup label="Chapter membership administration">
+                    {appointmentOptions.filter(option => option.option_type === "position" && option.label === "Chapter Membership Officer").map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
+                  </optgroup>
                 </select>
+                <span className="mt-1 block text-xs font-normal text-[#241b1d]/55">The chapter head leads the chapter. The Chapter Membership Officer handles membership-related responsibilities. These are separate appointments.</span>
               </label>
               <label className="block text-sm font-bold text-[#241b1d]">
                 Start date
