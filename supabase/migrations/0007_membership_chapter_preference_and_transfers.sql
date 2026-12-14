@@ -25,12 +25,6 @@ ALTER TABLE public.membership_applications
 CREATE INDEX membership_applications_preferred_chapter_idx
     ON public.membership_applications (preferred_chapter_unit_id);
 
-ALTER TABLE public.membership_applications
-    ADD CONSTRAINT membership_applications_preferred_chapter_is_chapter_check
-    CHECK (
-        preferred_chapter_unit_id <> '00000000-0000-0000-0000-000000000000'::uuid
-    );
-
 -- Sensitive application form payload. Access will be provided only through
 -- narrowly scoped SECURITY DEFINER functions added in a later migration.
 CREATE TABLE public.membership_application_details (
