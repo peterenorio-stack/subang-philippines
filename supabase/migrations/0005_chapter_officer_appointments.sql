@@ -100,13 +100,16 @@ BEGIN
     -- Only the designated leadership position for this chapter level,
     -- plus Chapter Membership Officer, may be appointed to the chapter.
     IF v_position.title <> 'Chapter Membership Officer'
-       AND v_position.title IS DISTINCT FROM CASE v_chapter.chapter_level
-           WHEN 'university_school' THEN 'Executive President'
-           WHEN 'provincial' THEN 'Provincial Director'
-           WHEN 'city' THEN 'City Director'
-           WHEN 'municipal' THEN 'Municipal Director'
-           ELSE NULL
-       END THEN
+       AND NOT (
+           (v_chapter.chapter_level = 'university_school'
+               AND v_position.title = 'Executive President')
+           OR (v_chapter.chapter_level = 'provincial'
+               AND v_position.title = 'Provincial Director')
+           OR (v_chapter.chapter_level = 'city'
+               AND v_position.title = 'City Director')
+           OR (v_chapter.chapter_level = 'municipal'
+               AND v_position.title = 'Municipal Director')
+       ) THEN
         RAISE EXCEPTION 'The selected position is not valid for this chapter level.';
     END IF;
 
