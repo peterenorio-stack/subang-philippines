@@ -113,7 +113,9 @@ export default function ChapterManager() {
   useEffect(() => { void loadData(); }, []);
 
   const parentOptions = options.filter(o => o.option_type === "parent" && o.id);
-  const geographyOptions = options.filter(o => o.option_type === "geography" && o.psgc_code);
+  const geographyOptions = options.filter((o): o is Option & { psgc_code: string } =>
+    o.option_type === "geography" && o.psgc_code !== null
+  );
   const expectedGeographies = geographyOptions.filter(o => {
     if (form.level === "provincial") return o.geographic_level === "province";
     if (form.level === "city") return o.geographic_level === "city";
