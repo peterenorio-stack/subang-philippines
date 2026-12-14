@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
   CheckCircle2,
@@ -13,6 +13,24 @@ import {
   Award,
 } from "lucide-react";
 import { Header, Footer, PageIntro } from "../components";
+
+declare global {
+  interface Window {
+    turnstile?: {
+      render: (
+        container: HTMLElement,
+        options: {
+          sitekey: string;
+          action: string;
+          callback: (token: string) => void;
+          "expired-callback": () => void;
+          "error-callback": () => void;
+        }
+      ) => string;
+      remove: (widgetId: string) => void;
+    };
+  }
+}
 
 const pathway = [
   {
@@ -175,6 +193,9 @@ export default function ApplyPage() {
   const [chaptersLoading, setChaptersLoading] = useState(true);
   const [applicationReference, setApplicationReference] = useState("");
   const [emailSent, setEmailSent] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const turnstileContainerRef = useRef<HTMLDivElement>(null);
+  const turnstileSiteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
 
   useEffect(() => {
     let active = true;
@@ -191,6 +212,46 @@ export default function ApplyPage() {
       .finally(() => { if (active) setChaptersLoading(false); });
     return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    let widgetId: string | undefined;
+    const scriptId = "cloudflare-turnstile-script";
+
+    if (!turnstileSiteKey) return;
+
+    const renderWidget = () => {
+      if (cancelled || !window.turnstile || !turnstileContainerRef.current || widgetId) return;
+      widgetId = window.turnstile.render(turnstileContainerRef.current, {
+        sitekey: turnstileSiteKey,
+        action: "membership_application",
+        callback: token => setTurnstileToken(token),
+        "expired-callback": () => setTurnstileToken(""),
+        "error-callback": () => setTurnstileToken(""),
+      });
+    };
+
+    const existingScript = document.getElementById(scriptId) as HTMLScriptElement | null;
+    if (window.turnstile) {
+      renderWidget();
+    } else if (existingScript) {
+      existingScript.addEventListener("load", renderWidget);
+    } else {
+      const script = document.createElement("script");
+      script.id = scriptId;
+      script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+      script.async = true;
+      script.defer = true;
+      script.addEventListener("load", renderWidget);
+      document.head.appendChild(script);
+    }
+
+    return () => {
+      cancelled = true;
+      existingScript?.removeEventListener("load", renderWidget);
+      if (widgetId && window.turnstile) window.turnstile.remove(widgetId);
+    };
+  }, [turnstileSiteKey]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -416,6 +477,7 @@ export default function ApplyPage() {
               autoComplete="off"
             />
           </div>
+          <input type="hidden" name="turnstileToken" value={turnstileToken} />
 
           <section className="bg-white py-10 md:py-14">
             <div className="container-wide max-w-5xl">
@@ -1114,6 +1176,21 @@ export default function ApplyPage() {
               )}
 
               <div className="mt-8">
+                <div className="mb-6 rounded-sm bg-white p-4 text-ink">
+                  <p className="mb-3 text-sm font-bold">Human verification</p>
+                  {turnstileSiteKey ? (
+                    <>
+                      <div ref={turnstileContainerRef} />
+                      <p className="mt-2 text-xs text-slate-500">
+                        Complete the verification above before submitting your application.
+                      </p>
+                    </>
+                  ) : (
+                    <p className="text-sm text-red-700">
+                      Application verification is being configured. Please check back shortly.
+                    </p>
+                  )}
+                </div>
                 <p className="mb-5 text-sm leading-6 text-white/65">
                   Please review your personal information, declaration, and
                   consent before submitting. Your application will be processed
@@ -1130,9 +1207,11 @@ export default function ApplyPage() {
                   >
                     {submitting
                       ? "Submitting..."
-                      : "Submit Membership Application"}
+                      : turnstileToken
+                        ? "Submit Membership Application"
+                        : "Complete Human Verification"}
 
-                    {!submitting && <ArrowRight size={18} />}
+                    {!submitting && turnstileToken && <ArrowRight size={18} />}
                   </button>
 
                   <p className="text-sm leading-6 text-white/65">
