@@ -57,6 +57,12 @@ type Option = {
   city_classification: string | null;
 };
 
+type AppointmentOption = {
+  option_type: "person" | "position";
+  id: string;
+  label: string;
+};
+
 type FormState = {
   id: string | null;
   name: string;
@@ -98,6 +104,15 @@ export default function ChapterManager() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [appointmentChapter, setAppointmentChapter] = useState<Chapter | null>(null);
+  const [appointmentOptions, setAppointmentOptions] = useState<AppointmentOption[]>([]);
+  const [appointmentPersonId, setAppointmentPersonId] = useState("");
+  const [appointmentPositionId, setAppointmentPositionId] = useState("");
+  const [appointmentStartsOn, setAppointmentStartsOn] = useState("");
+  const [appointmentEndsOn, setAppointmentEndsOn] = useState("");
+  const [appointmentNote, setAppointmentNote] = useState("");
+  const [appointmentLoading, setAppointmentLoading] = useState(false);
+  const [appointmentSaving, setAppointmentSaving] = useState(false);
 
   async function loadData() {
     setLoading(true);
@@ -246,6 +261,53 @@ export default function ChapterManager() {
     await loadData();
   }
 
+  async function openAppointments(chapter: Chapter) {
+    setError("");
+    setNotice("");
+    setAppointmentLoading(true);
+    setAppointmentChapter(chapter);
+    setAppointmentOptions([]);
+    setAppointmentPersonId("");
+    setAppointmentPositionId("");
+    setAppointmentStartsOn("");
+    setAppointmentEndsOn("");
+    setAppointmentNote("");
+    const result = await supabase.rpc("get_chapter_appointment_options", {
+      p_chapter_id: chapter.id,
+    });
+    setAppointmentLoading(false);
+    if (result.error) {
+      setAppointmentChapter(null);
+      setError(result.error.message);
+      return;
+    }
+    setAppointmentOptions((result.data ?? []) as AppointmentOption[]);
+  }
+
+  async function submitAppointment(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!appointmentChapter) return;
+    setAppointmentSaving(true);
+    setError("");
+    setNotice("");
+    const result = await supabase.rpc("appoint_officer", {
+      p_person_id: appointmentPersonId,
+      p_position_id: appointmentPositionId,
+      p_scope_unit_id: appointmentChapter.id,
+      p_starts_on: appointmentStartsOn,
+      p_ends_on: appointmentEndsOn || null,
+      p_appointment_note: appointmentNote.trim() || null,
+    });
+    setAppointmentSaving(false);
+    if (result.error) {
+      setError(result.error.message);
+      return;
+    }
+    setNotice("Appointment submitted successfully. Its status follows the selected start date.");
+    setAppointmentChapter(null);
+    await loadData();
+  }
+
   async function reactivate(chapter: InactiveChapter) {
     const reason = window.prompt("Enter the reason for reactivating " + chapter.name + ". This will be recorded in the audit log.");
     if (reason === null) return;
@@ -363,6 +425,55 @@ export default function ChapterManager() {
         </section>
       )}
 
+      {appointmentChapter && (
+        <section className="mt-7 border border-[#00619F]/20 bg-white p-6 md:p-8">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <p className="text-xs font-extrabold uppercase tracking-[.16em] text-[#00619F]">Chapter appointments</p>
+              <h2 className="mt-2 text-xl font-extrabold text-[#470112]">{appointmentChapter.name}</h2>
+              <p className="mt-1 text-sm text-[#241b1d]/55">Appoint the chapter's designated head or a Chapter Membership Officer.</p>
+            </div>
+            <button type="button" onClick={() => setAppointmentChapter(null)} className="text-sm font-bold text-[#470112]">Close ✕</button>
+          </div>
+          {appointmentLoading ? (
+            <p className="mt-6 text-sm text-[#241b1d]/55">Loading authorized appointment options…</p>
+          ) : (
+            <form onSubmit={submitAppointment} className="mt-6 grid gap-5 md:grid-cols-2">
+              <label className="block text-sm font-bold text-[#241b1d]">
+                Person
+                <select required value={appointmentPersonId} onChange={e => setAppointmentPersonId(e.target.value)} className="mt-2 w-full border border-[#470112]/20 bg-white px-4 py-3 font-normal">
+                  <option value="">Select an active person</option>
+                  {appointmentOptions.filter(option => option.option_type === "person").map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
+                </select>
+              </label>
+              <label className="block text-sm font-bold text-[#241b1d]">
+                Position
+                <select required value={appointmentPositionId} onChange={e => setAppointmentPositionId(e.target.value)} className="mt-2 w-full border border-[#470112]/20 bg-white px-4 py-3 font-normal">
+                  <option value="">Select a position</option>
+                  {appointmentOptions.filter(option => option.option_type === "position").map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
+                </select>
+              </label>
+              <label className="block text-sm font-bold text-[#241b1d]">
+                Start date
+                <input required type="date" value={appointmentStartsOn} onChange={e => setAppointmentStartsOn(e.target.value)} className="mt-2 w-full border border-[#470112]/20 px-4 py-3 font-normal" />
+              </label>
+              <label className="block text-sm font-bold text-[#241b1d]">
+                End date <span className="font-normal text-[#241b1d]/50">(optional)</span>
+                <input type="date" min={appointmentStartsOn || undefined} value={appointmentEndsOn} onChange={e => setAppointmentEndsOn(e.target.value)} className="mt-2 w-full border border-[#470112]/20 px-4 py-3 font-normal" />
+              </label>
+              <label className="block text-sm font-bold text-[#241b1d] md:col-span-2">
+                Appointment note <span className="font-normal text-[#241b1d]/50">(optional)</span>
+                <textarea maxLength={2000} rows={3} value={appointmentNote} onChange={e => setAppointmentNote(e.target.value)} placeholder="Add the appointment reference or relevant remarks." className="mt-2 w-full border border-[#470112]/20 px-4 py-3 font-normal" />
+              </label>
+              <div className="flex flex-wrap gap-3 md:col-span-2">
+                <button disabled={appointmentSaving || appointmentOptions.length === 0} className="bg-[#470112] px-6 py-3 text-sm font-extrabold text-white disabled:opacity-60">{appointmentSaving ? "Submitting…" : "Submit appointment"}</button>
+                <button type="button" onClick={() => setAppointmentChapter(null)} className="border border-[#470112]/20 px-6 py-3 text-sm font-bold text-[#470112]">Cancel</button>
+              </div>
+            </form>
+          )}
+        </section>
+      )}
+
       {loading ? <p className="mt-8 text-sm text-[#241b1d]/55">Loading chapter records…</p> :
         chapters.length === 0 ? (
           <div className="mt-8 border border-dashed border-[#470112]/20 bg-white p-10 text-center">
@@ -380,7 +491,7 @@ export default function ChapterManager() {
                   <td className="px-5 py-4">{chapter.geographic_name}<p className="mt-1 text-xs text-[#241b1d]/50">{chapter.geographic_psgc_code}</p></td>
                   <td className="px-5 py-4">{chapter.parent_name}</td>
                   <td className="px-5 py-4">{chapter.officer_name ?? "Not assigned"}{chapter.position_name && <p className="mt-1 text-xs text-[#241b1d]/50">{chapter.position_name}</p>}</td>
-                  <td className="px-5 py-4"><div className="flex gap-2"><button onClick={() => openEdit(chapter)} className="border border-[#470112]/20 px-3 py-2 text-xs font-bold text-[#470112]">Edit</button><button onClick={() => void deactivate(chapter)} className="border border-red-200 px-3 py-2 text-xs font-bold text-red-700">Deactivate</button></div></td>
+                  <td className="px-5 py-4"><div className="flex flex-wrap gap-2"><button onClick={() => void openAppointments(chapter)} className="border border-[#00619F]/25 px-3 py-2 text-xs font-bold text-[#00619F]">Manage officers</button><button onClick={() => openEdit(chapter)} className="border border-[#470112]/20 px-3 py-2 text-xs font-bold text-[#470112]">Edit</button><button onClick={() => void deactivate(chapter)} className="border border-red-200 px-3 py-2 text-xs font-bold text-red-700">Deactivate</button></div></td>
                 </tr>)}
               </tbody>
             </table>
