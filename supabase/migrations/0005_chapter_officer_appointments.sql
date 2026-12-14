@@ -68,7 +68,11 @@ BEGIN
       AND unit.unit_type = 'chapter'
     FOR UPDATE;
 
-    IF NOT FOUND OR v_chapter.is_active IS NOT TRUE THEN
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'The selected chapter does not exist.';
+    END IF;
+
+    IF v_chapter.is_active IS NOT TRUE THEN
         RAISE EXCEPTION 'An active chapter must be selected.';
     END IF;
 
@@ -81,7 +85,11 @@ BEGIN
     FROM public.positions AS position
     WHERE position.id = p_position_id;
 
-    IF NOT FOUND OR v_position.is_active IS NOT TRUE THEN
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'The selected position does not exist.';
+    END IF;
+
+    IF v_position.is_active IS NOT TRUE THEN
         RAISE EXCEPTION 'An active position must be selected.';
     END IF;
 
@@ -92,7 +100,7 @@ BEGIN
     -- Only the designated leadership position for this chapter level,
     -- plus Chapter Membership Officer, may be appointed to the chapter.
     IF v_position.title <> 'Chapter Membership Officer'
-       AND v_position.title <> CASE v_chapter.chapter_level
+       AND v_position.title IS DISTINCT FROM CASE v_chapter.chapter_level
            WHEN 'university_school' THEN 'Executive President'
            WHEN 'provincial' THEN 'Provincial Director'
            WHEN 'city' THEN 'City Director'
