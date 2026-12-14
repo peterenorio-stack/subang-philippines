@@ -15,7 +15,8 @@ export default async function MembershipManagementPage() {
           <Link href="/" className="font-extrabold text-[#470112]">SUBANG PHILIPPINES</Link>
           <nav className="flex items-center gap-4 text-sm font-bold text-[#470112]">
             <Link href="/admin/chapters" className="hover:text-[#00619F]">Chapter directory</Link>
-            <Link href="/admin/membership" className="text-[#00619F]">Membership</Link>
+            <Link href="/admin/membership" className="text-[#00619F]">National HR register</Link>
+            <Link href="/admin/membership/processing" className="hover:text-[#00619F]">Chapter processing</Link>
             <form action="/admin/logout" method="post"><button className="hover:text-[#00619F]">Sign out</button></form>
           </nav>
         </div>
