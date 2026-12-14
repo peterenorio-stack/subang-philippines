@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import {
   ArrowRight,
   CheckCircle2,
@@ -159,10 +159,38 @@ function Field({
   );
 }
 
+type PublicChapter = {
+  chapter_id: string;
+  chapter_code: string;
+  chapter_name: string;
+  chapter_level: string;
+  geographic_name: string | null;
+};
+
 export default function ApplyPage() {
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [chapters, setChapters] = useState<PublicChapter[]>([]);
+  const [chaptersLoading, setChaptersLoading] = useState(true);
+  const [applicationReference, setApplicationReference] = useState("");
+  const [emailSent, setEmailSent] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/apply")
+      .then(async response => {
+        const result = await response.json();
+        if (!response.ok) throw new Error(result?.error || "Unable to load chapters.");
+        return result.chapters as PublicChapter[];
+      })
+      .then(items => { if (active) setChapters(items ?? []); })
+      .catch(loadError => {
+        if (active) setError(loadError instanceof Error ? loadError.message : "Unable to load chapters.");
+      })
+      .finally(() => { if (active) setChaptersLoading(false); });
+    return () => { active = false; };
+  }, []);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -194,6 +222,8 @@ export default function ApplyPage() {
         return;
       }
 
+      setApplicationReference(result.applicationReference || "");
+      setEmailSent(Boolean(result.emailSent));
       setSubmitting(false);
       setSubmitted(true);
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -233,9 +263,17 @@ export default function ApplyPage() {
                 application and contact you regarding the next stage.
               </p>
 
+              {applicationReference && (
+                <div className="mt-7 border border-maroon/15 bg-cream p-5">
+                  <p className="text-xs font-bold uppercase tracking-wider text-slate-500">Your application reference</p>
+                  <p className="mt-2 text-xl font-extrabold text-maroon">{applicationReference}</p>
+                  <p className="mt-2 text-xs text-slate-500">Keep this reference for your future correspondence with Subang.</p>
+                </div>
+              )}
+
               <p className="mt-5 text-sm leading-6 text-slate-500">
                 Please keep an eye on the email address and phone number you
-                provided in your application.
+                provided in your application. {emailSent ? "An email notification has been sent to Subang HR." : "Your application is recorded. Email notification may be delayed, but you do not need to submit again."}
               </p>
 
               <div className="mt-8">
@@ -416,6 +454,35 @@ export default function ApplyPage() {
                 number="I"
                 title="Personal Information"
               />
+
+                            <div className="mb-10 border border-maroon/15 bg-cream p-6">
+                <label htmlFor="preferredChapterUnitId" className={labelClass}>
+                  Preferred Subang Chapter <span className="text-maroon">*</span>
+                </label>
+                <p className="mt-2 text-sm leading-6 text-slate-600">
+                  Select the chapter you wish to join. Subang may refer your application to another appropriate chapter when necessary, while preserving your original preference and recording the referral.
+                </p>
+                <select
+                  id="preferredChapterUnitId"
+                  name="preferredChapterUnitId"
+                  required
+                  disabled={chaptersLoading || chapters.length === 0}
+                  className={inputClass + " mt-3"}
+                  defaultValue=""
+                >
+                  <option value="" disabled>
+                    {chaptersLoading ? "Loading available chapters…" : chapters.length ? "Select your preferred chapter" : "No active chapters are currently available"}
+                  </option>
+                  {chapters.map(chapter => (
+                    <option key={chapter.chapter_id} value={chapter.chapter_id}>
+                      {chapter.chapter_name}{chapter.geographic_name ? " · " + chapter.geographic_name : ""}
+                    </option>
+                  ))}
+                </select>
+                {!chaptersLoading && chapters.length === 0 && (
+                  <p className="mt-2 text-sm text-red-700">Membership applications are temporarily unavailable because there are no active chapters to select.</p>
+                )}
+              </div>
 
               <div className="grid gap-6 md:grid-cols-2">
                 <div className="md:col-span-2">
