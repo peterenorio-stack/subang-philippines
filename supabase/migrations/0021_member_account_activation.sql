@@ -387,7 +387,7 @@ BEGIN
           FROM auth.users u
          WHERE u.id = v_request.auth_user_id;
 
-        IF v_membership_status <> 'active' OR v_confirmed_at IS NULL THEN
+        IF v_person_id IS NULL OR v_membership_status IS DISTINCT FROM 'active' OR v_confirmed_at IS NULL THEN
             RAISE EXCEPTION 'The membership must remain active and the account email must be verified before approval.';
         END IF;
 

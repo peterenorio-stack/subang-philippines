@@ -32,7 +32,7 @@ export default function MemberActivationPage() {
 
       if (rpcError) throw rpcError;
 
-      if (mode === "application" && data?.status === "active") {
+      if (data?.status === "active") {
         setMessage("Your membership is verified and your account is now linked. You can continue to the Member Dashboard.");
       } else {
         setMessage("Your request has been submitted for HR/Membership verification. You will be able to access member features after it is approved.");
@@ -51,7 +51,7 @@ export default function MemberActivationPage() {
         <section className="mt-9 border border-[#470112]/10 bg-white p-7 shadow-sm sm:p-9">
           <p className="text-xs font-extrabold uppercase tracking-[.16em] text-[#045B01]">Membership verification</p>
           <h1 className="mt-3 text-3xl font-extrabold tracking-tight text-[#470112]">Activate your member account</h1>
-          <p className="mt-3 text-sm leading-6 text-[#241b1d]/65">Sign in to your Subang portal account first. Then choose the path that matches how your membership was recorded.</p>
+          <p className="mt-3 text-sm leading-6 text-[#241b1d]/65">Sign in to your Subang portal account first. Then choose the path that matches how your membership was recorded.</p>\n          <p className="mt-3 text-sm text-[#241b1d]/60">Not signed in yet? <Link href="/member/login" className="font-bold text-[#00619F] underline">Go to Member Portal sign in</Link>.</p>
           <div className="mt-7 space-y-3">
             <label className={`block cursor-pointer border p-4 ${mode === "application" ? "border-[#470112] bg-[#470112]/5" : "border-[#470112]/15"}`}>
               <input type="radio" name="activation-mode" checked={mode === "application"} onChange={() => setMode("application")} className="mr-2 accent-[#470112]" />
