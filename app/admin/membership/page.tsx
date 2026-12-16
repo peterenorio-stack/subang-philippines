@@ -18,6 +18,7 @@ export default async function MembershipManagementPage() {
             <Link href="/admin/membership" className="text-[#00619F]">National HR register</Link>
             <Link href="/admin/membership/processing" className="hover:text-[#00619F]">Chapter processing</Link>
             <Link href="/admin/membership/enrollment" className="hover:text-[#00619F]">National enrollment</Link>
+            <Link href="/admin/membership/corrections" className="hover:text-[#00619F]">Date corrections</Link>
             <form action="/admin/logout" method="post"><button className="hover:text-[#00619F]">Sign out</button></form>
           </nav>
         </div>
