@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 type AdminNavigationProps = {
   currentPath: string;
@@ -27,6 +27,18 @@ function isCurrent(currentPath: string, href: string) {
 
 export default function AdminNavigation({ currentPath }: AdminNavigationProps) {
   const [openMenu, setOpenMenu] = useState<MenuName | null>(null);
+  const navigationRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    function handleOutsidePointer(event: PointerEvent) {
+      if (event.target instanceof Node && !navigationRef.current?.contains(event.target)) {
+        setOpenMenu(null);
+      }
+    }
+
+    document.addEventListener("pointerdown", handleOutsidePointer);
+    return () => document.removeEventListener("pointerdown", handleOutsidePointer);
+  }, []);
   const organizationActive = organizationLinks.some((item) => isCurrent(currentPath, item.href));
   const membershipActive = membershipLinks.some((item) => isCurrent(currentPath, item.href));
 
