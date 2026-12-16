@@ -16,6 +16,26 @@ type CaseRow = {
   closed_at: string | null;
 };
 
+type TargetRow = {
+  assignment_id: string;
+  officer_name: string;
+  position_title: string;
+  scope_name: string;
+  scope_type: string;
+  starts_on: string;
+  ends_on: string | null;
+};
+
+type DraftResult = {
+  success: boolean;
+  case_number: string;
+  status: string;
+  notice_issued: boolean;
+  response_period_started: boolean;
+  appointment_changed: boolean;
+  permissions_revoked: boolean;
+};
+
 const statusOptions = [
   ["", "All cases"],
   ["draft", "Draft"],
@@ -40,9 +60,16 @@ function dateLabel(value: string | null) {
 export default function AppointmentTerminationInbox() {
   const supabase = useMemo(() => createClient(), []);
   const [cases, setCases] = useState<CaseRow[]>([]);
+  const [targets, setTargets] = useState<TargetRow[]>([]);
   const [status, setStatus] = useState("");
+  const [selectedAssignment, setSelectedAssignment] = useState("");
+  const [grounds, setGrounds] = useState("");
   const [loading, setLoading] = useState(true);
+  const [targetsLoading, setTargetsLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [targetError, setTargetError] = useState("");
+  const [successMessage, setSuccessMessage] = useState("");
 
   const loadCases = useCallback(async () => {
     setLoading(true);
@@ -57,13 +84,141 @@ export default function AppointmentTerminationInbox() {
     setLoading(false);
   }, [supabase]);
 
-  useEffect(() => { void loadCases(); }, [loadCases]);
+  const loadTargets = useCallback(async () => {
+    setTargetsLoading(true);
+    setTargetError("");
+    const { data, error: rpcError } = await supabase.rpc("get_authorized_termination_targets");
+    if (rpcError) {
+      setTargetError(rpcError.message);
+      setTargets([]);
+    } else {
+      const rows = (data ?? []) as TargetRow[];
+      setTargets(rows);
+      setSelectedAssignment(current =>
+        rows.some(row => row.assignment_id === current) ? current : ""
+      );
+    }
+    setTargetsLoading(false);
+  }, [supabase]);
+
+  useEffect(() => {
+    void loadCases();
+    void loadTargets();
+  }, [loadCases, loadTargets]);
+
+  const submitDraft = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!selectedAssignment || !grounds.trim()) return;
+
+    setSubmitting(true);
+    setError("");
+    setSuccessMessage("");
+
+    const { data, error: rpcError } = await supabase.rpc("create_appointment_termination_draft", {
+      p_assignment_id: selectedAssignment,
+      p_grounds: grounds.trim(),
+    });
+
+    if (rpcError) {
+      setError(rpcError.message);
+    } else {
+      const result = data as DraftResult;
+      if (result?.success) {
+        setSuccessMessage(
+          "Draft " + result.case_number + " was created. No notice was issued, the response period has not started, the appointment remains unchanged, and access has not been revoked."
+        );
+        setGrounds("");
+        setSelectedAssignment("");
+        await Promise.all([loadCases(), loadTargets()]);
+      } else {
+        setError("The database did not confirm that the draft was created.");
+      }
+    }
+
+    setSubmitting(false);
+  };
 
   const visibleCases = status ? cases.filter(item => item.case_status === status) : cases;
 
   return (
     <section className="mt-8">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+      <div className="border border-[#470112]/10 bg-white p-5 sm:p-7">
+        <div>
+          <p className="text-sm font-bold uppercase tracking-wide text-[#045B01]">Case initiation</p>
+          <h2 className="mt-1 text-xl font-extrabold text-[#470112]">Open a termination case</h2>
+          <p className="mt-2 max-w-3xl text-sm leading-6 text-[#241b1d]/65">
+            Only appointments you are currently authorized to act on are listed. Creating a draft does not issue a notice, start the response period, end the appointment, or revoke access.
+          </p>
+        </div>
+
+        {targetError && (
+          <p role="alert" className="mt-5 border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+            Unable to load eligible appointments: {targetError}
+          </p>
+        )}
+
+        <form onSubmit={submitDraft} className="mt-6 grid gap-5">
+          <label className="block text-sm font-bold text-[#241b1d]">
+            Appointment
+            <select
+              value={selectedAssignment}
+              onChange={event => setSelectedAssignment(event.target.value)}
+              disabled={targetsLoading || submitting || targets.length === 0}
+              required
+              className="mt-2 block w-full border border-[#470112]/20 bg-white px-3 py-3 font-normal disabled:bg-[#faf7f2]"
+            >
+              <option value="">
+                {targetsLoading ? "Loading authorized appointments…" : targets.length ? "Select an appointment" : "No eligible appointments available"}
+              </option>
+              {targets.map(target => (
+                <option key={target.assignment_id} value={target.assignment_id}>
+                  {target.officer_name} · {target.position_title} · {target.scope_name}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="block text-sm font-bold text-[#241b1d]">
+            Grounds for proposed termination
+            <textarea
+              value={grounds}
+              onChange={event => setGrounds(event.target.value)}
+              required
+              maxLength={10000}
+              rows={6}
+              disabled={submitting}
+              placeholder="State the specific facts, circumstances, and grounds supporting the proposed termination. Be factual and sufficiently detailed."
+              className="mt-2 block w-full resize-y border border-[#470112]/20 bg-white px-3 py-3 font-normal leading-6 outline-none focus:border-[#470112]"
+            />
+            <span className="mt-1 block text-right text-xs font-normal text-[#241b1d]/50">
+              {grounds.length.toLocaleString()} / 10,000 characters
+            </span>
+          </label>
+
+          {error && (
+            <p role="alert" className="border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+              {error}
+            </p>
+          )}
+          {successMessage && (
+            <p role="status" className="border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-900">
+              {successMessage}
+            </p>
+          )}
+
+          <div>
+            <button
+              type="submit"
+              disabled={submitting || targetsLoading || !selectedAssignment || !grounds.trim()}
+              className="bg-[#470112] px-5 py-3 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {submitting ? "Creating draft…" : "Create termination case draft"}
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <div className="mt-10 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
           <p className="text-sm text-[#241b1d]/55">Confidential appointment termination register</p>
           <p className="mt-1 text-2xl font-extrabold text-[#470112]">
@@ -84,7 +239,11 @@ export default function AppointmentTerminationInbox() {
         </div>
       </div>
 
-      {error && <p role="alert" className="mt-5 border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">Unable to load the appointment register: {error}</p>}
+      {error && !successMessage && (
+        <p role="alert" className="mt-5 border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+          Unable to load or create an appointment termination case: {error}
+        </p>
+      )}
 
       <div className="mt-6 overflow-x-auto border border-[#470112]/10 bg-white">
         <table className="w-full min-w-[850px] text-left text-sm">
