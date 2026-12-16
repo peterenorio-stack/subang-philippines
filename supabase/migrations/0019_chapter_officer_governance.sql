@@ -34,14 +34,36 @@ ALTER TABLE public.positions
         OR (scope_type <> 'chapter' AND chapter_type IS NULL)
     );
 
--- Retain duplicate-title protection while allowing distinct chapter applicability.
+-- The duplicated HR title is valid only for its two distinct chapter types.
+ALTER TABLE public.positions
+    DROP CONSTRAINT IF EXISTS positions_hr_chapter_type_check;
+
+ALTER TABLE public.positions
+    ADD CONSTRAINT positions_hr_chapter_type_check
+    CHECK (
+        title <> 'HR & Membership Officer'
+        OR (
+            scope_type = 'chapter'
+            AND chapter_type IN ('community', 'university_school')
+        )
+    );
+
+-- Preserve the original global title uniqueness for every other position.
+-- Only HR & Membership Officer may have separate community and university/school rows.
 ALTER TABLE public.positions
     DROP CONSTRAINT IF EXISTS positions_title_key;
 
 DROP INDEX IF EXISTS public.positions_title_applicability_key;
 
 CREATE UNIQUE INDEX positions_title_applicability_key
-    ON public.positions (title, COALESCE(chapter_type, 'global'));
+    ON public.positions (
+        title,
+        CASE
+            WHEN title = 'HR & Membership Officer' AND scope_type = 'chapter'
+                THEN chapter_type
+            ELSE 'global'
+        END
+    );
 
 COMMENT ON COLUMN public.positions.chapter_type IS
     'Chapter applicability: community, university_school, or shared. NULL for non-chapter positions.';
