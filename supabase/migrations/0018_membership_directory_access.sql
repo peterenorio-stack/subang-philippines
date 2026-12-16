@@ -7,12 +7,15 @@
 BEGIN;
 
 INSERT INTO public.permissions (code, name, description)
-VALUES (
+SELECT
     'memberships.directory.view',
     'View Member Directory',
     'View enrolled member directory records within the explicitly authorized organizational scope.'
-)
-ON CONFLICT (code) DO NOTHING;
+WHERE NOT EXISTS (
+    SELECT 1
+    FROM public.permissions
+    WHERE code = 'memberships.directory.view'
+);
 
 CREATE OR REPLACE FUNCTION public.get_membership_directory(
     p_search text DEFAULT NULL,
@@ -150,13 +153,13 @@ BEGIN
           ON enrollment.membership_id = m.id
         LEFT JOIN LATERAL (
             SELECT
-                (event.details->>'corrected_effective_membership_date')::date
+                (membership_event.details->>'corrected_effective_membership_date')::date
                     AS corrected_effective_date
-            FROM public.membership_events event
-            WHERE event.membership_id = m.id
-              AND event.event_type = 'membership_effective_date_corrected'
-              AND event.details->>'enrollment_id' = enrollment.id::text
-            ORDER BY event.created_at DESC, event.id DESC
+            FROM public.membership_events membership_event
+            WHERE membership_event.membership_id = m.id
+              AND membership_event.event_type = 'membership_effective_date_corrected'
+              AND membership_event.details->>'enrollment_id' = enrollment.id::text
+            ORDER BY membership_event.created_at DESC, membership_event.id DESC
             LIMIT 1
         ) correction ON TRUE
         WHERE chapter.unit_type = 'chapter'
@@ -177,20 +180,20 @@ BEGIN
           )
     )
     SELECT
-        rows.membership_id,
-        rows.membership_number,
-        rows.full_name,
-        rows.preferred_name,
-        rows.chapter_id,
-        rows.chapter_name,
-        rows.chapter_type,
-        rows.membership_status,
-        rows.effective_membership_date,
-        rows.membership_category,
-        rows.approved_at,
+        directory_row.membership_id,
+        directory_row.membership_number,
+        directory_row.full_name,
+        directory_row.preferred_name,
+        directory_row.chapter_id,
+        directory_row.chapter_name,
+        directory_row.chapter_type,
+        directory_row.membership_status,
+        directory_row.effective_membership_date,
+        directory_row.membership_category,
+        directory_row.approved_at,
         count(*) OVER () AS total_count
-    FROM directory_rows rows
-    ORDER BY rows.full_name, rows.membership_number
+    FROM directory_rows directory_row
+    ORDER BY directory_row.full_name, directory_row.membership_number
     LIMIT p_limit
     OFFSET p_offset;
 END;
