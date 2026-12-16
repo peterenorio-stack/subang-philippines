@@ -42,7 +42,8 @@ const statusOptions = [
   ["awaiting_response", "Awaiting response"],
   ["under_review", "Under review"],
   ["decided", "Decided"],
-  ["dismissed", "Dismissed"],
+  ["withdrawn", "Withdrawn"],
+  ["closed", "Closed"],
 ] as const;
 
 function pretty(value: string) {
