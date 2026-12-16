@@ -215,6 +215,31 @@ BEGIN
         RETURN NULL;
     END IF;
 
+    -- Chapter-head positions must match the target chapter's actual level.
+    -- This protects both appointment and termination workflows from legacy
+    -- or malformed assignments that pair a leadership title with the wrong scope.
+    IF (
+        (v_target.position_title = 'Provincial Director'
+         AND v_target.chapter_level <> 'provincial')
+        OR
+        (v_target.position_title = 'City Director'
+         AND v_target.chapter_level <> 'city')
+        OR
+        (v_target.position_title = 'Municipal Director'
+         AND v_target.chapter_level <> 'municipal')
+        OR
+        (v_target.position_title = 'Executive President'
+         AND NOT (
+             v_target.chapter_type = 'university_school'
+             AND v_target.chapter_level = 'university_school'
+         ))
+        OR
+        (v_target.chapter_type = 'university_school'
+         AND v_target.chapter_level <> 'university_school')
+    ) THEN
+        RETURN NULL;
+    END IF;
+
     -- An incumbent chapter head may appoint ordinary subordinate positions
     -- in that exact chapter, but may not appoint their own successor.
     IF v_head_title IS NOT NULL
@@ -234,6 +259,8 @@ BEGIN
               AND ap.is_active = TRUE
               AND au.is_active = TRUE
               AND ap.title = v_head_title
+              AND ap.scope_type = 'chapter'
+              AND au.unit_type = 'chapter'
        ) THEN
         RETURN 'local_chapter_head';
     END IF;
@@ -273,6 +300,7 @@ BEGIN
               AND ra.starts_on <= CURRENT_DATE
               AND (ra.ends_on IS NULL OR ra.ends_on >= CURRENT_DATE)
               AND ap.title = 'Provincial Director'
+              AND ap.scope_type = 'chapter'
               AND ap.is_active = TRUE
               AND person.is_active = TRUE
               AND province.is_active = TRUE
@@ -1013,17 +1041,17 @@ BEGIN
           ) IS NOT NULL
       )
       AND (
-          position.title <> CASE v_chapter.chapter_level
+          position.title NOT IN (
+              'Executive President', 'Provincial Director',
+              'City Director', 'Municipal Director'
+          )
+          OR position.title = CASE v_chapter.chapter_level
               WHEN 'university_school' THEN 'Executive President'
               WHEN 'provincial' THEN 'Provincial Director'
               WHEN 'city' THEN 'City Director'
               WHEN 'municipal' THEN 'Municipal Director'
               ELSE NULL
           END
-          OR v_is_president
-          OR public.chapter_officer_authority(
-              v_actor_person_id, p_chapter_id, position.id
-          ) = 'provincial_director_delegation'
       )
       AND NOT (
           position.title = 'Deputy Director'
