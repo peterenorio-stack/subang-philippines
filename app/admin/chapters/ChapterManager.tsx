@@ -460,7 +460,7 @@ export default function ChapterManager() {
             <div>
               <p className="text-xs font-extrabold uppercase tracking-[.16em] text-[#00619F]">Chapter appointments</p>
               <h2 className="mt-2 text-xl font-extrabold text-[#470112]">{appointmentChapter.name}</h2>
-              <p className="mt-1 text-sm text-[#241b1d]/55">Appoint the chapter's designated head or a Chapter Membership Officer.</p>
+              <p className="mt-1 text-sm text-[#241b1d]/55">Appoint the chapter's designated head or an authorized chapter officer.</p>
             </div>
             <button type="button" onClick={() => setAppointmentChapter(null)} className="text-sm font-bold text-[#470112]">Close ✕</button>
           </div>
@@ -480,13 +480,13 @@ export default function ChapterManager() {
                 <select required value={appointmentPositionId} onChange={e => setAppointmentPositionId(e.target.value)} className="mt-2 w-full border border-[#470112]/20 bg-white px-4 py-3 font-normal">
                   <option value="">Select an appointment role</option>
                   <optgroup label="Chapter leadership">
-                    {appointmentOptions.filter(option => option.option_type === "position" && option.label !== "Chapter Membership Officer").map(option => <option key={option.id} value={option.id}>{option.label} · Chapter head</option>)}
+                    {appointmentOptions.filter(option => option.option_type === "position" && option.label === ({ university_school: "Executive President", provincial: "Provincial Director", city: "City Director", municipal: "Municipal Director" }[appointmentChapter.chapter_level])).map(option => <option key={option.id} value={option.id}>{option.label} · Chapter head</option>)}
                   </optgroup>
-                  <optgroup label="Chapter membership administration">
-                    {appointmentOptions.filter(option => option.option_type === "position" && option.label === "Chapter Membership Officer").map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
+                  <optgroup label="Other chapter officers">
+                    {appointmentOptions.filter(option => option.option_type === "position" && option.label !== ({ university_school: "Executive President", provincial: "Provincial Director", city: "City Director", municipal: "Municipal Director" }[appointmentChapter.chapter_level])).map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
                   </optgroup>
                 </select>
-                <span className="mt-1 block text-xs font-normal text-[#241b1d]/55">The chapter head leads the chapter. The Chapter Membership Officer handles membership-related responsibilities. These are separate appointments.</span>
+                <span className="mt-1 block text-xs font-normal text-[#241b1d]/55">The chapter head leads the chapter. Other officers carry their designated functional responsibilities. Available roles depend on the chapter type and your appointment authority.</span>
               </label>
               <label className="block text-sm font-bold text-[#241b1d]">
                 Start date
