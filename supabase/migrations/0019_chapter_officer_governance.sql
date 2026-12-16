@@ -48,22 +48,22 @@ ALTER TABLE public.positions
         )
     );
 
--- Preserve the original global title uniqueness for every other position.
--- Only HR & Membership Officer may have separate community and university/school rows.
+-- Preserve global title uniqueness for every position except HR & Membership Officer.
+-- HR & Membership Officer is unique separately within each chapter type.
 ALTER TABLE public.positions
     DROP CONSTRAINT IF EXISTS positions_title_key;
 
 DROP INDEX IF EXISTS public.positions_title_applicability_key;
+DROP INDEX IF EXISTS public.positions_title_global_key;
+DROP INDEX IF EXISTS public.positions_hr_chapter_type_unique_key;
 
-CREATE UNIQUE INDEX positions_title_applicability_key
-    ON public.positions (
-        title,
-        (CASE
-            WHEN title = 'HR & Membership Officer' AND scope_type = 'chapter'
-                THEN chapter_type
-            ELSE 'global'
-        END)
-    );
+CREATE UNIQUE INDEX positions_title_global_key
+    ON public.positions (title)
+    WHERE title <> 'HR & Membership Officer';
+
+CREATE UNIQUE INDEX positions_hr_chapter_type_unique_key
+    ON public.positions (title, chapter_type)
+    WHERE title = 'HR & Membership Officer';
 
 COMMENT ON COLUMN public.positions.chapter_type IS
     'Chapter applicability: community, university_school, or shared. NULL for non-chapter positions.';
