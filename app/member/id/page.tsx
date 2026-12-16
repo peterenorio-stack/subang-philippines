@@ -17,7 +17,13 @@ export default async function MemberDigitalIdPage() {
   }
 
   const displayName = data.preferred_name || data.full_name || "Member";
-  const qrValue = data.membership_number as string;
+  const { data: qrToken, error: qrTokenError } = await supabase.rpc("get_my_member_qr_token");
+  if (qrTokenError || !qrToken) {
+    throw new Error("Unable to prepare your secure membership QR code.");
+  }
+
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://subangphilippines.org";
+  const qrValue = siteUrl.replace(/\/$/, "") + "/verify/member/" + qrToken;
   const qrCode = await QRCode.toDataURL(qrValue, {
     errorCorrectionLevel: "H",
     margin: 1,
@@ -110,7 +116,7 @@ export default async function MemberDigitalIdPage() {
         </DigitalIdActions>
 
         <p className="mx-auto mt-5 max-w-3xl text-xs leading-5 text-[#241b1d]/60 print:hidden">
-          The QR code currently contains your official membership number only. It is an identifier, not proof of authentication by itself. The secure verification QR for official attendance will be implemented separately before this ID is used as an attendance credential.
+          This QR code opens Subang Philippines’ membership verification page. It confirms whether the membership is currently active; it does not, by itself, record attendance or prove that the person presenting the ID is its rightful holder.
         </p>
       </div>
     </main>
