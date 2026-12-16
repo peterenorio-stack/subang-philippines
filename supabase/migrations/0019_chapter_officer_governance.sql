@@ -120,6 +120,7 @@ WHERE NOT EXISTS (
     SELECT 1 FROM public.positions p
     WHERE p.title = x.title
       AND p.scope_type = 'chapter'
+      AND p.chapter_type = x.chapter_type
       AND p.is_active = TRUE
 );
 
