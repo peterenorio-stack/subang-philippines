@@ -338,6 +338,7 @@ DECLARE
     v_request public.member_account_activation_requests%ROWTYPE;
     v_person_id uuid;
     v_membership_status text;
+    v_person_active boolean;
     v_confirmed_at timestamptz;
 BEGIN
     IF auth.uid() IS NULL THEN
@@ -377,18 +378,22 @@ BEGIN
     END IF;
 
     IF p_approve IS TRUE THEN
-        SELECT m.person_id, m.status
-          INTO v_person_id, v_membership_status
+        SELECT m.person_id, m.status, pe.is_active
+          INTO v_person_id, v_membership_status, v_person_active
           FROM public.memberships m
+          JOIN public.people pe ON pe.id = m.person_id
          WHERE m.id = v_request.membership_id
-         FOR UPDATE;
+         FOR UPDATE OF m, pe;
 
         SELECT u.email_confirmed_at INTO v_confirmed_at
           FROM auth.users u
          WHERE u.id = v_request.auth_user_id;
 
-        IF v_person_id IS NULL OR v_membership_status IS DISTINCT FROM 'active' OR v_confirmed_at IS NULL THEN
-            RAISE EXCEPTION 'The membership must remain active and the account email must be verified before approval.';
+        IF v_person_id IS NULL
+           OR v_membership_status IS DISTINCT FROM 'active'
+           OR v_person_active IS DISTINCT FROM TRUE
+           OR v_confirmed_at IS NULL THEN
+            RAISE EXCEPTION 'The member record and membership must remain active, and the account email must be verified before approval.';
         END IF;
 
         PERFORM public.link_verified_member_account(v_request.auth_user_id, v_person_id);
