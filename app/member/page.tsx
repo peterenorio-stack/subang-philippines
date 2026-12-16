@@ -59,12 +59,20 @@ export default async function MemberDashboardPage() {
               <h2 className="text-xl font-extrabold text-[#470112]">Your membership</h2>
               <p className="mt-1 text-sm text-[#241b1d]/65">View your verified member information.</p>
             </div>
-            <Link
-              href="/member/profile"
-              className="inline-flex items-center justify-center border border-[#470112] px-5 py-3 text-sm font-bold text-[#470112] transition hover:bg-[#470112] hover:text-white"
-            >
-              View membership profile
-            </Link>
+            <div className="flex flex-wrap gap-3">
+              <Link
+                href="/member/profile"
+                className="inline-flex items-center justify-center border border-[#470112]/40 px-5 py-3 text-sm font-bold text-[#470112] transition hover:bg-[#470112]/5"
+              >
+                View membership profile
+              </Link>
+              <Link
+                href="/member/id"
+                className="inline-flex items-center justify-center bg-[#470112] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#620018]"
+              >
+                View digital membership ID
+              </Link>
+            </div>
           </div>
         </section>
       </div>
