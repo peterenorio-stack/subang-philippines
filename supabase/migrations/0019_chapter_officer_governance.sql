@@ -138,11 +138,16 @@ BEGIN
     WHERE u.id = p_target_scope_unit_id
       AND p.id = p_target_position_id;
 
-    IF NOT FOUND
-       OR v_target.unit_type <> 'chapter'
+    IF NOT FOUND THEN
+        RETURN NULL;
+    END IF;
+
+    IF v_target.unit_type <> 'chapter'
        OR v_target.is_active IS NOT TRUE
        OR v_target.scope_type <> 'chapter'
        OR v_target.position_active IS NOT TRUE
+       OR v_target.chapter_type IS NULL
+       OR v_target.chapter_level IS NULL
        OR v_target.chapter_type NOT IN ('community', 'university_school') THEN
         RETURN NULL;
     END IF;
@@ -1016,6 +1021,9 @@ BEGIN
               ELSE NULL
           END
           OR v_is_president
+          OR public.chapter_officer_authority(
+              v_actor_person_id, p_chapter_id, position.id
+          ) = 'provincial_director_delegation'
       )
       AND NOT (
           position.title = 'Deputy Director'
