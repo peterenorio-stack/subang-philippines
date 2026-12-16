@@ -31,7 +31,7 @@ export default async function MemberDashboardPage() {
       </header>
       <div className="mx-auto max-w-6xl px-5 py-12">
         <p className="text-xs font-extrabold uppercase tracking-[.18em] text-[#045B01]">Member Portal</p>
-        <h1 className="mt-3 text-4xl font-extrabold tracking-tight text-[#470112]">Welcome, {displayName}</h1>
+        <h1 className="mt-3 text-4xl font-extrabold tracking-tight text-[#470112]">Welcome, {displayName}!</h1>
         <p className="mt-3 text-sm text-[#241b1d]/65">Your Subang membership is active. Your member dashboard is being built in stages.</p>
         <section className="mt-9 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <div className="border border-[#470112]/10 bg-white p-6">
