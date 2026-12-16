@@ -38,7 +38,7 @@ INSERT INTO public.positions (title, position_category, scope_type, description,
 SELECT x.title, x.position_category, 'chapter', x.description, TRUE
 FROM (VALUES
     ('Executive Secretary', 'officer', 'Chapter executive secretariat and records coordination.'),
-    ('Deputy Director', 'deputy_director', 'Deputy leadership position for eligible community chapters.'),
+    ('Deputy Director', 'director', 'Deputy leadership position for eligible community chapters.'),
     ('Director for Environmental Affairs', 'director', 'Leads environmental affairs within the community chapter.'),
     ('Director for Community Affairs', 'director', 'Leads community affairs within the community chapter.'),
     ('Director for Science and Technology', 'director', 'Leads science and technology within the community chapter.'),
@@ -66,12 +66,12 @@ FROM (VALUES
     ('VP for Education', 'vice_president', 'Leads education within the university or school chapter.'),
     ('VP for Agriculture and Food Systems', 'vice_president', 'Leads agriculture and food systems within the university or school chapter.'),
     ('VP for Communications', 'vice_president', 'Leads communications within the university or school chapter.'),
-    ('Deputy Director for Environmental Affairs', 'deputy_director', 'Deputy to the VP for Environmental Affairs.'),
-    ('Deputy Director for Community Affairs', 'deputy_director', 'Deputy to the VP for Community Affairs.'),
-    ('Deputy Director for Science and Technology', 'deputy_director', 'Deputy to the VP for Science and Technology.'),
-    ('Deputy Director for Education', 'deputy_director', 'Deputy to the VP for Education.'),
-    ('Deputy Director for Agriculture and Food Systems', 'deputy_director', 'Deputy to the VP for Agriculture and Food Systems.'),
-    ('Deputy Director for Communications', 'deputy_director', 'Deputy to the VP for Communications.')
+    ('Deputy Director for Environmental Affairs', 'director', 'Deputy to the VP for Environmental Affairs.'),
+    ('Deputy Director for Community Affairs', 'director', 'Deputy to the VP for Community Affairs.'),
+    ('Deputy Director for Science and Technology', 'director', 'Deputy to the VP for Science and Technology.'),
+    ('Deputy Director for Education', 'director', 'Deputy to the VP for Education.'),
+    ('Deputy Director for Agriculture and Food Systems', 'director', 'Deputy to the VP for Agriculture and Food Systems.'),
+    ('Deputy Director for Communications', 'director', 'Deputy to the VP for Communications.')
 ) AS x(title, position_category, description)
 WHERE NOT EXISTS (
     SELECT 1 FROM public.positions p
@@ -154,6 +154,61 @@ BEGIN
         WHEN 'municipal' THEN 'Municipal Director'
         ELSE NULL
     END;
+
+    -- The shared title HR & Membership Officer intentionally has two distinct
+    -- position records: the historical UUID is community-only; the other is
+    -- university/school-only.
+    IF v_target.position_title = 'HR & Membership Officer' THEN
+        IF (v_target.chapter_type = 'community'
+            AND v_target.position_id <> 'ce419898-b628-4934-bf2a-933fd89626ec'::uuid)
+           OR (v_target.chapter_type = 'university_school'
+            AND v_target.position_id = 'ce419898-b628-4934-bf2a-933fd89626ec'::uuid) THEN
+            RETURN NULL;
+        END IF;
+    END IF;
+
+    -- Enforce chapter-type boundaries centrally, including for termination.
+    IF v_target.chapter_type = 'community'
+       AND v_target.position_title NOT IN (
+           'Provincial Director', 'City Director', 'Municipal Director',
+           'Deputy Director', 'Executive Secretary', 'HR & Membership Officer',
+           'Director for Environmental Affairs', 'Director for Community Affairs',
+           'Director for Science and Technology', 'Director for Education',
+           'Director for Agriculture and Food Systems', 'Director for Communications',
+           'Finance Officer', 'Audit Officer'
+       ) THEN
+        RETURN NULL;
+    END IF;
+
+    IF v_target.chapter_type = 'university_school'
+       AND v_target.position_title NOT IN (
+           'Executive President', 'Executive Vice President', 'Executive Secretary',
+           'Administration and Finance Officer', 'Resource Generation Officer',
+           'HR & Membership Officer', 'VP for Environmental Affairs',
+           'VP for Community Affairs', 'VP for Science and Technology',
+           'VP for Education', 'VP for Agriculture and Food Systems',
+           'VP for Communications', 'Deputy Director for Environmental Affairs',
+           'Deputy Director for Community Affairs',
+           'Deputy Director for Science and Technology',
+           'Deputy Director for Education',
+           'Deputy Director for Agriculture and Food Systems',
+           'Deputy Director for Communications'
+       ) THEN
+        RETURN NULL;
+    END IF;
+
+    IF v_target.position_title = 'Deputy Director'
+       AND NOT (
+           v_target.chapter_level = 'provincial'
+           OR (
+               v_target.chapter_level = 'city'
+               AND v_target.city_classification IN (
+                   'highly_urbanized_city', 'independent_component_city'
+               )
+           )
+       ) THEN
+        RETURN NULL;
+    END IF;
 
     -- An incumbent chapter head may appoint ordinary subordinate positions
     -- in that exact chapter, but may not appoint their own successor.
@@ -392,6 +447,17 @@ BEGIN
            AND NOT (v_scope.chapter_type = 'university_school'
                     AND v_scope.chapter_level = 'university_school') THEN
             RAISE EXCEPTION 'Executive President is reserved for University/School Chapters.';
+        END IF;
+
+        IF v_position.title = 'HR & Membership Officer'
+           AND (
+               (v_scope.chapter_type = 'community'
+                AND p_position_id <> 'ce419898-b628-4934-bf2a-933fd89626ec'::uuid)
+               OR
+               (v_scope.chapter_type = 'university_school'
+                AND p_position_id = 'ce419898-b628-4934-bf2a-933fd89626ec'::uuid)
+           ) THEN
+            RAISE EXCEPTION 'The selected HR & Membership Officer position does not match the chapter type.';
         END IF;
         IF v_position.title = 'Provincial Director'
            AND NOT (v_scope.chapter_type = 'community' AND v_scope.chapter_level = 'provincial') THEN
@@ -901,6 +967,40 @@ BEGIN
     FROM public.positions position
     WHERE position.is_active = TRUE
       AND position.scope_type = 'chapter'
+      AND (
+          (v_chapter.chapter_type = 'community' AND position.title IN (
+              'Provincial Director', 'City Director', 'Municipal Director',
+              'Deputy Director', 'Executive Secretary', 'HR & Membership Officer',
+              'Director for Environmental Affairs', 'Director for Community Affairs',
+              'Director for Science and Technology', 'Director for Education',
+              'Director for Agriculture and Food Systems', 'Director for Communications',
+              'Finance Officer', 'Audit Officer'
+          ))
+          OR
+          (v_chapter.chapter_type = 'university_school' AND position.title IN (
+              'Executive President', 'Executive Vice President', 'Executive Secretary',
+              'Administration and Finance Officer', 'Resource Generation Officer',
+              'HR & Membership Officer', 'VP for Environmental Affairs',
+              'VP for Community Affairs', 'VP for Science and Technology',
+              'VP for Education', 'VP for Agriculture and Food Systems',
+              'VP for Communications', 'Deputy Director for Environmental Affairs',
+              'Deputy Director for Community Affairs',
+              'Deputy Director for Science and Technology',
+              'Deputy Director for Education',
+              'Deputy Director for Agriculture and Food Systems',
+              'Deputy Director for Communications'
+          ))
+      )
+      AND (
+          position.title <> 'HR & Membership Officer'
+          OR (
+              (v_chapter.chapter_type = 'community'
+               AND position.id = 'ce419898-b628-4934-bf2a-933fd89626ec'::uuid)
+              OR
+              (v_chapter.chapter_type = 'university_school'
+               AND position.id <> 'ce419898-b628-4934-bf2a-933fd89626ec'::uuid)
+          )
+      )
       AND (
           v_is_president
           OR public.chapter_officer_authority(
