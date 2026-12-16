@@ -54,6 +54,7 @@ export default function AdminNavigation({ currentPath }: AdminNavigationProps) {
 
   return (
     <nav
+      ref={navigationRef}
       aria-label="Administration"
       className="flex flex-wrap items-center gap-2 text-sm font-bold text-[#470112]"
       onKeyDown={(event) => {
