@@ -70,6 +70,9 @@ export default function AppointmentTerminationInbox() {
   const [error, setError] = useState("");
   const [targetError, setTargetError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
+  const [withdrawingCaseId, setWithdrawingCaseId] = useState("");
+  const [withdrawalReason, setWithdrawalReason] = useState("");
+  const [withdrawalSubmitting, setWithdrawalSubmitting] = useState(false);
 
   const loadCases = useCallback(async () => {
     setLoading(true);
@@ -136,6 +139,36 @@ export default function AppointmentTerminationInbox() {
     }
 
     setSubmitting(false);
+  };
+
+  const withdrawDraft = async (event: React.FormEvent<HTMLFormElement>, caseId: string) => {
+    event.preventDefault();
+    if (!withdrawalReason.trim()) return;
+
+    setWithdrawalSubmitting(true);
+    setError("");
+    setSuccessMessage("");
+
+    const { data, error: rpcError } = await supabase.rpc("withdraw_appointment_termination_draft", {
+      p_case_id: caseId,
+      p_reason: withdrawalReason.trim(),
+    });
+
+    if (rpcError) {
+      setError(rpcError.message);
+    } else if ((data as { success?: boolean } | null)?.success) {
+      const result = data as { case_number?: string };
+      setSuccessMessage(
+        "Draft " + (result.case_number ?? "") + " was withdrawn. The appointment and its permissions were not changed."
+      );
+      setWithdrawingCaseId("");
+      setWithdrawalReason("");
+      await Promise.all([loadCases(), loadTargets()]);
+    } else {
+      setError("The database did not confirm that the draft was withdrawn.");
+    }
+
+    setWithdrawalSubmitting(false);
   };
 
   const visibleCases = status ? cases.filter(item => item.case_status === status) : cases;
@@ -249,7 +282,7 @@ export default function AppointmentTerminationInbox() {
         <table className="w-full min-w-[850px] text-left text-sm">
           <thead className="bg-[#470112] text-white">
             <tr>
-              {["Case", "Officer / position", "Organizational scope", "Initiated by", "Status", "Opened"].map(label => (
+              {["Case", "Officer / position", "Organizational scope", "Initiated by", "Status", "Opened", "Action"].map(label => (
                 <th key={label} className="px-4 py-3 font-bold">{label}</th>
               ))}
             </tr>
@@ -273,10 +306,57 @@ export default function AppointmentTerminationInbox() {
                   <span className="inline-block rounded-full bg-[#f3eee8] px-2.5 py-1 text-xs font-semibold text-[#470112]">{pretty(item.case_status)}</span>
                 </td>
                 <td className="px-4 py-4 align-top text-xs text-[#241b1d]/60">{dateLabel(item.opened_at)}</td>
+                <td className="px-4 py-4 align-top">
+                  {item.case_status === "draft" && (
+                    withdrawingCaseId === item.case_id ? (
+                      <form onSubmit={event => void withdrawDraft(event, item.case_id)} className="min-w-64 space-y-2">
+                        <label className="block text-xs font-bold text-[#241b1d]">
+                          Reason for withdrawal
+                          <textarea
+                            value={withdrawalReason}
+                            onChange={event => setWithdrawalReason(event.target.value)}
+                            required
+                            maxLength={2000}
+                            rows={4}
+                            disabled={withdrawalSubmitting}
+                            placeholder="Explain why this draft is being withdrawn."
+                            className="mt-1 block w-full border border-[#470112]/20 bg-white px-2 py-2 text-xs font-normal"
+                          />
+                        </label>
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            type="submit"
+                            disabled={withdrawalSubmitting || !withdrawalReason.trim()}
+                            className="bg-[#470112] px-3 py-2 text-xs font-bold text-white disabled:opacity-50"
+                          >
+                            {withdrawalSubmitting ? "Withdrawing…" : "Confirm withdrawal"}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={withdrawalSubmitting}
+                            onClick={() => { setWithdrawingCaseId(""); setWithdrawalReason(""); }}
+                            className="border border-[#470112]/20 px-3 py-2 text-xs font-bold text-[#470112]"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </form>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => { setWithdrawingCaseId(item.case_id); setWithdrawalReason(""); setError(""); }}
+                        className="border border-[#470112]/20 px-3 py-2 text-xs font-bold text-[#470112] hover:bg-[#faf7f2]"
+                      >
+                        Withdraw draft
+                      </button>
+                    )
+                  )}
+                  {item.case_status !== "draft" && <span className="text-xs text-[#241b1d]/40">—</span>}
+                </td>
               </tr>
             ))}
             {!loading && visibleCases.length === 0 && (
-              <tr><td colSpan={6} className="px-5 py-12 text-center text-sm text-[#241b1d]/50">No appointment termination cases are available to display.</td></tr>
+              <tr><td colSpan={7} className="px-5 py-12 text-center text-sm text-[#241b1d]/50">No appointment termination cases are available to display.</td></tr>
             )}
             {loading && (
               <tr><td colSpan={6} className="px-5 py-12 text-center text-sm text-[#241b1d]/50">Loading authorized appointment cases…</td></tr>
