@@ -124,18 +124,37 @@ export default function ChapterManager() {
   async function loadData() {
     setLoading(true);
     setError("");
-    const [directoryResult, optionsResult, inactiveResult] = await Promise.all([
+    const [directoryResult, inactiveResult] = await Promise.all([
       supabase.rpc("get_chapter_directory"),
-      supabase.rpc("get_chapter_management_options"),
       supabase.rpc("get_inactive_chapters_for_management"),
     ]);
+
+    // PostgREST may cap a single response at 1,000 rows. Fetch every
+    // chapter-management option in pages so the full PSGC list is available.
+    const optionPageSize = 1000;
+    const optionRows: Option[] = [];
+    let optionOffset = 0;
+    let optionsError: { message: string } | null = null;
+    while (true) {
+      const pageResult = await supabase
+        .rpc("get_chapter_management_options")
+        .range(optionOffset, optionOffset + optionPageSize - 1);
+      if (pageResult.error) {
+        optionsError = pageResult.error;
+        break;
+      }
+      const page = (pageResult.data ?? []) as Option[];
+      optionRows.push(...page);
+      if (page.length < optionPageSize) break;
+      optionOffset += optionPageSize;
+    }
     if (directoryResult.error) {
       setError(directoryResult.error.message);
       setLoading(false);
       return;
     }
-    if (optionsResult.error) {
-      setError("Chapter options are not available yet. The database setup step is required before this screen can register or edit chapters. " + optionsResult.error.message);
+    if (optionsError) {
+      setError("Chapter options are not available yet. The database setup step is required before this screen can register or edit chapters. " + optionsError.message);
       setChapters(((directoryResult.data ?? []) as ChapterDirectoryRow[]).map(row => ({
         id: row.chapter_id,
         code: row.chapter_code,
@@ -174,7 +193,7 @@ export default function ChapterManager() {
         position_name: row.position_title,
         appointment_status: row.appointment_status,
       })));
-    setOptions((optionsResult.data ?? []) as Option[]);
+    setOptions(optionRows);
     setInactiveChapters((inactiveResult.data ?? []) as InactiveChapter[]);
     setLoading(false);
   }
