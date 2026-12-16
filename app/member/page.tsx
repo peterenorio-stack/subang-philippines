@@ -33,7 +33,7 @@ export default async function MemberDashboardPage() {
         <p className="text-xs font-extrabold uppercase tracking-[.18em] text-[#045B01]">Member Portal</p>
         <h1 className="mt-3 text-4xl font-extrabold tracking-tight text-[#470112]">Welcome, {displayName}</h1>
         <p className="mt-3 text-sm text-[#241b1d]/65">Your Subang membership is active. Your member dashboard is being built in stages.</p>
-        <section className="mt-9 grid gap-4 sm:grid-cols-2">
+        <section className="mt-9 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <div className="border border-[#470112]/10 bg-white p-6">
             <p className="text-xs font-bold uppercase tracking-wider text-[#045B01]">Membership number</p>
             <p className="mt-2 text-xl font-extrabold text-[#470112]">{data.membership_number}</p>
@@ -42,6 +42,13 @@ export default async function MemberDashboardPage() {
             <p className="text-xs font-bold uppercase tracking-wider text-[#045B01]">Chapter</p>
             <p className="mt-2 text-xl font-extrabold text-[#470112]">{data.chapter_name}</p>
           </div>
+          {data.founding_identifier?.code && (
+            <div className="border border-[#B28A3B]/40 bg-[#FBF7ED] p-6">
+              <p className="text-xs font-bold uppercase tracking-wider text-[#8A641F]">Founding identifier</p>
+              <p className="mt-2 text-xl font-extrabold text-[#470112]">{data.founding_identifier.code}</p>
+              <p className="mt-1 text-sm font-semibold text-[#6D542C]">{data.founding_identifier.title}</p>
+            </div>
+          )}
         </section>
       </div>
     </main>
