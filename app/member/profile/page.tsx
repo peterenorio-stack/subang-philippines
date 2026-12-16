@@ -62,6 +62,15 @@ export default async function MemberProfilePage() {
           </div>
         </section>
 
+        <div className="mt-6 flex flex-wrap gap-3">
+          <Link href="/member/id" className="inline-flex items-center justify-center bg-[#470112] px-5 py-3 text-sm font-bold text-white hover:bg-[#620018]">
+            View digital membership ID
+          </Link>
+          <Link href="/member" className="inline-flex items-center justify-center border border-[#470112]/40 px-5 py-3 text-sm font-bold text-[#470112] hover:bg-[#470112]/5">
+            Back to dashboard
+          </Link>
+        </div>
+
         <p className="mt-5 text-xs leading-5 text-[#241b1d]/55">
           This page displays information currently verified by your Subang membership record. Additional personal details and profile editing will be introduced in a later stage.
         </p>
