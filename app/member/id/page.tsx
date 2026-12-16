@@ -22,7 +22,13 @@ export default async function MemberDigitalIdPage() {
     throw new Error("Unable to prepare your secure membership QR code.");
   }
 
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://subangphilippines.org";
+  const deploymentHost =
+    process.env.VERCEL_ENV === "production"
+      ? process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL
+      : process.env.VERCEL_URL;
+  const siteUrl =
+    process.env.NEXT_PUBLIC_SITE_URL ||
+    (deploymentHost ? "https://" + deploymentHost : "http://localhost:3000");
   const qrValue = siteUrl.replace(/\/$/, "") + "/verify/member/" + qrToken;
   const qrCode = await QRCode.toDataURL(qrValue, {
     errorCorrectionLevel: "H",
@@ -101,10 +107,10 @@ export default async function MemberDigitalIdPage() {
 
               <div className="mx-auto w-full max-w-[190px] text-center">
                 <div className="border border-[#470112]/10 bg-white p-3">
-                  <img src={qrCode} alt="QR code containing the member's official membership number" className="mx-auto h-auto w-full" />
+                  <img src={qrCode} alt="Secure QR code linking to Subang Philippines membership verification" className="mx-auto h-auto w-full" />
                 </div>
-                <p className="mt-2 text-[10px] font-bold uppercase tracking-[.14em] text-[#470112]">Scan Member QR</p>
-                <p className="mt-1 break-all text-[9px] text-[#241b1d]/55">{data.membership_number}</p>
+                <p className="mt-2 text-[10px] font-bold uppercase tracking-[.14em] text-[#470112]">Scan to Verify Membership</p>
+                <p className="mt-1 break-all text-[9px] text-[#241b1d]/55">Secure membership verification</p>
               </div>
             </div>
 
