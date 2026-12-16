@@ -30,6 +30,7 @@ ALTER TABLE public.positions
     ADD CONSTRAINT positions_chapter_type_check
     CHECK (
         (scope_type = 'chapter'
+         AND chapter_type IS NOT NULL
          AND chapter_type IN ('community', 'university_school', 'shared'))
         OR (scope_type <> 'chapter' AND chapter_type IS NULL)
     );
@@ -44,6 +45,7 @@ ALTER TABLE public.positions
         title <> 'HR & Membership Officer'
         OR (
             scope_type = 'chapter'
+            AND chapter_type IS NOT NULL
             AND chapter_type IN ('community', 'university_school')
         )
     );
@@ -233,7 +235,8 @@ BEGIN
     END;
 
     -- Apply the catalog's chapter applicability to both appointment and termination.
-    IF v_target.position_chapter_type NOT IN (v_target.chapter_type, 'shared') THEN
+    IF v_target.position_chapter_type IS NULL
+       OR v_target.position_chapter_type NOT IN (v_target.chapter_type, 'shared') THEN
         RETURN NULL;
     END IF;
 
@@ -325,6 +328,7 @@ BEGIN
               AND au.is_active = TRUE
               AND ap.title = v_head_title
               AND ap.scope_type = 'chapter'
+              AND ap.chapter_type IN (au.chapter_type, 'shared')
               AND au.unit_type = 'chapter'
        ) THEN
         RETURN 'local_chapter_head';
@@ -548,7 +552,8 @@ BEGIN
             RAISE EXCEPTION 'Executive President is reserved for University/School Chapters.';
         END IF;
 
-        IF v_position.chapter_type NOT IN (v_scope.chapter_type, 'shared') THEN
+        IF v_position.chapter_type IS NULL
+           OR v_position.chapter_type NOT IN (v_scope.chapter_type, 'shared') THEN
             RAISE EXCEPTION 'The selected position is not applicable to this chapter type.';
         END IF;
         IF v_position.title = 'Provincial Director'
