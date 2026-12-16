@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import QRCode from "qrcode";
 import { createClient } from "@/lib/supabase/server";
 import DigitalIdActions from "./DigitalIdActions";
+import QrCredentialControls from "./QrCredentialControls";
 
 export default async function MemberDigitalIdPage() {
   const supabase = await createClient();
@@ -124,6 +125,8 @@ export default async function MemberDigitalIdPage() {
         <p className="mx-auto mt-5 max-w-3xl text-xs leading-5 text-[#241b1d]/60 print:hidden">
           This QR code opens Subang Philippines’ membership verification page. It confirms whether the membership is currently active; it does not, by itself, record attendance or prove that the person presenting the ID is its rightful holder.
         </p>
+
+        <QrCredentialControls />
       </div>
     </main>
   );
