@@ -29,11 +29,13 @@ export default async function MemberDashboardPage() {
           </form>
         </div>
       </header>
-      <div className="mx-auto max-w-6xl px-5 py-12">
+
+      <div className="mx-auto max-w-6xl px-5 py-10 sm:py-12">
         <p className="text-xs font-extrabold uppercase tracking-[.18em] text-[#045B01]">Member Portal</p>
         <h1 className="mt-3 text-4xl font-extrabold tracking-tight text-[#470112]">Welcome, {displayName}!</h1>
-        <p className="mt-3 text-sm text-[#241b1d]/65">Your Subang membership is active. Your member dashboard is being built in stages.</p>
-        <section className="mt-9 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <p className="mt-3 text-sm text-[#241b1d]/65">Your Subang membership is active.</p>
+
+        <section className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <div className="border border-[#470112]/10 bg-white p-6">
             <p className="text-xs font-bold uppercase tracking-wider text-[#045B01]">Membership number</p>
             <p className="mt-2 text-xl font-extrabold text-[#470112]">{data.membership_number}</p>
@@ -49,6 +51,21 @@ export default async function MemberDashboardPage() {
               <p className="mt-1 text-sm font-semibold text-[#6D542C]">{data.founding_identifier.title}</p>
             </div>
           )}
+        </section>
+
+        <section className="mt-10">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2 className="text-xl font-extrabold text-[#470112]">Your membership</h2>
+              <p className="mt-1 text-sm text-[#241b1d]/65">View your verified member information.</p>
+            </div>
+            <Link
+              href="/member/profile"
+              className="inline-flex items-center justify-center border border-[#470112] px-5 py-3 text-sm font-bold text-[#470112] transition hover:bg-[#470112] hover:text-white"
+            >
+              View membership profile
+            </Link>
+          </div>
         </section>
       </div>
     </main>
