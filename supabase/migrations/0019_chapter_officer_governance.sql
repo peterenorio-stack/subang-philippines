@@ -58,11 +58,11 @@ DROP INDEX IF EXISTS public.positions_title_applicability_key;
 CREATE UNIQUE INDEX positions_title_applicability_key
     ON public.positions (
         title,
-        CASE
+        (CASE
             WHEN title = 'HR & Membership Officer' AND scope_type = 'chapter'
                 THEN chapter_type
             ELSE 'global'
-        END
+        END)
     );
 
 COMMENT ON COLUMN public.positions.chapter_type IS
