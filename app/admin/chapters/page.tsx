@@ -14,7 +14,8 @@ export default async function ChapterDirectoryPage() {
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-5 py-5">
           <Link href="/" className="font-extrabold text-[#470112]">SUBANG PHILIPPINES</Link>
           <nav className="flex items-center gap-4 text-sm font-bold text-[#470112]">
-            <Link href="/admin/chapters" className="text-[#00619F]">Chapter directory</Link>\n            <Link href="/admin/membership/directory" className="hover:text-[#00619F]">Member directory</Link>
+            <Link href="/admin/chapters" className="text-[#00619F]">Chapter directory</Link>
+            <Link href="/admin/membership/directory" className="hover:text-[#00619F]">Member directory</Link>
             <Link href="/admin/membership" className="hover:text-[#00619F]">Membership</Link>
             <form action="/admin/logout" method="post"><button className="hover:text-[#00619F]">Sign out</button></form>
           </nav>
