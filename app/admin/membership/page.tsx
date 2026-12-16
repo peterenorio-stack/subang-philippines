@@ -1,4 +1,5 @@
 import Link from "next/link";
+import AdminNavigation from "@/app/admin/AdminNavigation";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import MembershipInbox from "./MembershipInbox";
@@ -13,15 +14,7 @@ export default async function MembershipManagementPage() {
       <header className="border-b border-[#470112]/10 bg-white">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-5 py-5">
           <Link href="/" className="font-extrabold text-[#470112]">SUBANG PHILIPPINES</Link>
-          <nav className="flex flex-wrap items-center gap-4 text-sm font-bold text-[#470112]">
-            <Link href="/admin/chapters" className="hover:text-[#00619F]">Chapter directory</Link>
-            <Link href="/admin/membership" className="text-[#00619F]">National HR register</Link>
-            <Link href="/admin/membership/directory" className="hover:text-[#00619F]">Member directory</Link>
-            <Link href="/admin/membership/processing" className="hover:text-[#00619F]">Chapter processing</Link>
-            <Link href="/admin/membership/enrollment" className="hover:text-[#00619F]">National enrollment</Link>
-            <Link href="/admin/membership/corrections" className="hover:text-[#00619F]">Date corrections</Link>
-            <form action="/admin/logout" method="post"><button className="hover:text-[#00619F]">Sign out</button></form>
-          </nav>
+          <AdminNavigation currentPath="/admin/membership" />
         </div>
       </header>
       <div className="mx-auto max-w-7xl px-5 py-12">
