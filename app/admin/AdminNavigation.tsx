@@ -60,6 +60,10 @@ export default function AdminNavigation({ currentPath }: AdminNavigationProps) {
         if (event.key === "Escape") setOpenMenu(null);
       }}
     >
+      <Link href="/admin/appointments" aria-current={isCurrent(currentPath, "/admin/appointments") ? "page" : undefined} onClick={() => setOpenMenu(null)} className={menuButtonClass(isCurrent(currentPath, "/admin/appointments"))}>
+        Appointments
+      </Link>
+
       <div className="relative">
         <button
           type="button"
