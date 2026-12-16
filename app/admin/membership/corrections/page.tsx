@@ -1,4 +1,5 @@
 import Link from "next/link";
+import AdminNavigation from "@/app/admin/AdminNavigation";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import VeniceMembershipDateCorrection from "./VeniceMembershipDateCorrection";
@@ -13,11 +14,7 @@ export default async function MembershipDateCorrectionsPage() {
       <header className="border-b border-[#470112]/10 bg-white">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-5 py-5">
           <Link href="/" className="font-extrabold text-[#470112]">SUBANG PHILIPPINES</Link>
-          <nav className="flex flex-wrap items-center gap-4 text-sm font-bold text-[#470112]">
-            <Link href="/admin/membership" className="hover:text-[#00619F]">National HR register</Link>
-            <Link href="/admin/membership/corrections" className="text-[#00619F]">Date corrections</Link>
-            <form action="/admin/logout" method="post"><button className="hover:text-[#00619F]">Sign out</button></form>
-          </nav>
+          <AdminNavigation currentPath="/admin/membership/corrections" />
         </div>
       </header>
       <div className="mx-auto max-w-7xl px-5 py-12">
