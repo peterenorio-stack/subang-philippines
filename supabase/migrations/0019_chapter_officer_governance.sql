@@ -17,11 +17,11 @@ ALTER TABLE public.positions
 
 UPDATE public.positions
 SET chapter_type = CASE
-    WHEN scope_type <> 'chapter' THEN NULL
     WHEN title = 'Executive President' THEN 'university_school'
     WHEN title = 'Executive Secretary' THEN 'shared'
     ELSE 'community'
-END;
+END
+WHERE scope_type = 'chapter';
 
 ALTER TABLE public.positions
     DROP CONSTRAINT IF EXISTS positions_chapter_type_check;
