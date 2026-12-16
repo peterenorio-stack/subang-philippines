@@ -1,6 +1,13 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+export const metadata = {
+  title: "Membership Verification | Subang Philippines",
+  robots: { index: false, follow: false },
+};
+
 type VerificationResult = {
   valid?: boolean;
   status?: "active" | "inactive" | "not_found";
