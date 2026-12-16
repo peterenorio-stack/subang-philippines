@@ -300,7 +300,7 @@ BEGIN
 
     IF NOT (
         public.is_subang_national_executive_president()
-        OR (v_hr_unit_id IS NOT NULL AND public.has_permission('membership_applications.view', v_hr_unit_id))
+        OR (v_hr_unit_id IS NOT NULL AND COALESCE(public.has_permission('membership_applications.view', v_hr_unit_id), FALSE))
     ) THEN
         RAISE EXCEPTION 'You are not authorized to review member account activation requests.';
     END IF;
@@ -362,7 +362,7 @@ BEGIN
 
     IF NOT (
         public.is_subang_national_executive_president()
-        OR (v_hr_unit_id IS NOT NULL AND public.has_permission('membership_applications.view', v_hr_unit_id))
+        OR (v_hr_unit_id IS NOT NULL AND COALESCE(public.has_permission('membership_applications.view', v_hr_unit_id), FALSE))
     ) THEN
         RAISE EXCEPTION 'You are not authorized to review member account activation requests.';
     END IF;
