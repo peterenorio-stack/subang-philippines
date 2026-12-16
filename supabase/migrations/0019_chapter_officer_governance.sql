@@ -50,7 +50,9 @@ FROM (VALUES
 ) AS x(title, position_category, description)
 WHERE NOT EXISTS (
     SELECT 1 FROM public.positions p
-    WHERE p.title = x.title AND p.scope_type = 'chapter'
+    WHERE p.title = x.title
+      AND p.scope_type = 'chapter'
+      AND p.is_active = TRUE
 );
 
 INSERT INTO public.positions (title, position_category, scope_type, description, is_active)
@@ -75,7 +77,9 @@ FROM (VALUES
 ) AS x(title, position_category, description)
 WHERE NOT EXISTS (
     SELECT 1 FROM public.positions p
-    WHERE p.title = x.title AND p.scope_type = 'chapter'
+    WHERE p.title = x.title
+      AND p.scope_type = 'chapter'
+      AND p.is_active = TRUE
 );
 
 -- Ensure the two chapter types have distinct HR & Membership Officer positions.
@@ -92,6 +96,7 @@ WHERE NOT EXISTS (
     WHERE p.title = 'HR & Membership Officer'
       AND p.scope_type = 'chapter'
       AND p.id <> 'ce419898-b628-4934-bf2a-933fd89626ec'
+      AND p.is_active = TRUE
 );
 
 -- Restore the legacy inactive generic Chapter Director record as inactive.
