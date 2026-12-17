@@ -105,7 +105,9 @@ export default function MemberQrAttendanceScanner({
                   void submitToken(token);
                   return;
                 }
+                setCameraActive(false);
                 setError("This QR code is not a Subang membership QR code. Please scan the member's Digital ID.");
+                return;
               }
             } catch {
               // Continue scanning; transient camera-frame decode errors are normal.
