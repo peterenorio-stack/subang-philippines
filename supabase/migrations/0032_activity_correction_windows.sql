@@ -27,10 +27,7 @@ BEGIN
     IF TG_OP = 'INSERT' THEN
       v_activity_id := NEW.activity_id;
     ELSIF TG_OP = 'UPDATE' THEN
-      IF NEW.activity_id IS NOT DISTINCT FROM OLD.activity_id THEN
-        RETURN NEW;
-      END IF;
-      v_activity_id := NEW.activity_id;
+      v_activity_id := COALESCE(NEW.activity_id, OLD.activity_id);
     ELSE
       v_activity_id := OLD.activity_id;
     END IF;
