@@ -690,7 +690,7 @@ BEGIN
  v_actor:=public.activity_current_actor_person_id();
  IF p_new_status IS NULL OR p_new_status NOT IN('published','ongoing','completed','cancelled')
  THEN RAISE EXCEPTION 'Unsupported activity status transition.'; END IF;
- SELECT id,status,is_historical,organizing_unit_id INTO v_activity
+ SELECT id,status,is_historical,organizing_unit_id,starts_on,ends_on INTO v_activity
  FROM public.activities WHERE id=p_activity_id FOR UPDATE;
  IF v_activity.id IS NULL THEN RAISE EXCEPTION 'Activity not found.'; END IF;
  IF NOT public.is_subang_national_executive_president()
@@ -702,6 +702,12 @@ BEGIN
    WHEN 'ongoing' THEN p_new_status IN('completed','cancelled')
    ELSE false END;
  IF NOT v_allowed THEN RAISE EXCEPTION 'This activity status transition is not permitted.'; END IF;
+ IF p_new_status='ongoing'
+    AND (now() AT TIME ZONE 'Asia/Manila')::date NOT BETWEEN v_activity.starts_on AND v_activity.ends_on
+ THEN RAISE EXCEPTION 'An activity can be marked ongoing only within its scheduled date range.'; END IF;
+ IF p_new_status='completed'
+    AND v_activity.ends_on>(now() AT TIME ZONE 'Asia/Manila')::date
+ THEN RAISE EXCEPTION 'An activity cannot be marked completed before its scheduled end date.'; END IF;
  UPDATE public.activities SET status=p_new_status,updated_at=now() WHERE id=p_activity_id;
  INSERT INTO public.activity_record_audit(activity_id,event_type,actor_person_id,event_details)
  VALUES(p_activity_id,'activity.status_changed',v_actor,
