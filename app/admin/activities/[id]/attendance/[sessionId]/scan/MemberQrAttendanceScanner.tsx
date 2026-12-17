@@ -83,19 +83,20 @@ export default function MemberQrAttendanceScanner({
           audio: false,
           video: { facingMode: { ideal: "environment" } },
         });
-        if (stopped || !videoRef.current) {
+        const video = videoRef.current;
+        if (stopped || !video) {
           stream.getTracks().forEach((track) => track.stop());
           return;
         }
-        videoRef.current.srcObject = stream;
-        await videoRef.current.play();
+        video.srcObject = stream;
+        await video.play();
 
         const scanFrame = async () => {
-          if (stopped || !videoRef.current) return;
-          if (!detecting && videoRef.current.readyState >= 2) {
+          if (stopped) return;
+          if (!detecting && video.readyState >= 2) {
             detecting = true;
             try {
-              const codes = await detector.detect(videoRef.current);
+              const codes = await detector.detect(video);
               const value = codes[0]?.rawValue;
               if (value) {
                 const token = extractMemberToken(value);
