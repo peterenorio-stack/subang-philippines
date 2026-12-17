@@ -61,6 +61,9 @@ export default function AdminNavigation({ currentPath }: AdminNavigationProps) {
         if (event.key === "Escape") setOpenMenu(null);
       }}
     >
+      <Link href="/admin" aria-current={isCurrent(currentPath, "/admin") ? "page" : undefined} onClick={() => setOpenMenu(null)} className={menuButtonClass(isCurrent(currentPath, "/admin"))}>
+        Dashboard
+      </Link>
       <Link href="/admin/appointments" aria-current={isCurrent(currentPath, "/admin/appointments") ? "page" : undefined} onClick={() => setOpenMenu(null)} className={menuButtonClass(isCurrent(currentPath, "/admin/appointments"))}>
         Appointments
       </Link>
@@ -78,13 +81,7 @@ export default function AdminNavigation({ currentPath }: AdminNavigationProps) {
         {openMenu === "organization" && (
           <div className="absolute left-0 top-full z-50 mt-1 min-w-48 rounded-xl border border-[#470112]/10 bg-white p-2 shadow-lg">
             {organizationLinks.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                aria-current={isCurrent(currentPath, item.href) ? "page" : undefined}
-                onClick={() => setOpenMenu(null)}
-                className={linkClass(item.href)}
-              >
+              <Link key={item.href} href={item.href} aria-current={isCurrent(currentPath, item.href) ? "page" : undefined} onClick={() => setOpenMenu(null)} className={linkClass(item.href)}>
                 {item.label}
               </Link>
             ))}
@@ -105,13 +102,7 @@ export default function AdminNavigation({ currentPath }: AdminNavigationProps) {
         {openMenu === "membership" && (
           <div className="absolute left-0 top-full z-50 mt-1 min-w-56 rounded-xl border border-[#470112]/10 bg-white p-2 shadow-lg">
             {membershipLinks.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                aria-current={isCurrent(currentPath, item.href) ? "page" : undefined}
-                onClick={() => setOpenMenu(null)}
-                className={linkClass(item.href)}
-              >
+              <Link key={item.href} href={item.href} aria-current={isCurrent(currentPath, item.href) ? "page" : undefined} onClick={() => setOpenMenu(null)} className={linkClass(item.href)}>
                 {item.label}
               </Link>
             ))}
