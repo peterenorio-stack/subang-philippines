@@ -109,7 +109,7 @@ export default function ActivityRegistry({
     setSaving(true);
     setError("");
     setNotice("");
-    const { data, error: createError } = await supabase.rpc("create_activity", {
+    const { error: createError } = await supabase.rpc("create_activity", {
       p_title: form.title.trim(),
       p_starts_on: form.startsOn,
       p_ends_on: form.endsOn,
