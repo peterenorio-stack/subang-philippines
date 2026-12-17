@@ -81,6 +81,10 @@ export default function ActivityManager({
   const supabase = useMemo(() => createClient(), []);
   const [participants, setParticipants] = useState(initialParticipants);
   const [showAddForm, setShowAddForm] = useState(false);
+  const [participantMode, setParticipantMode] = useState<"member" | "applicant" | "non_member">("non_member");
+  const [searchTerm, setSearchTerm] = useState("");
+  const [searchResults, setSearchResults] = useState<Array<Record<string, string>>>([]);
+  const [searching, setSearching] = useState(false);
   const [fullName, setFullName] = useState("");
   const [contact, setContact] = useState("");
   const [role, setRole] = useState("");
@@ -102,6 +106,31 @@ export default function ActivityManager({
       return;
     }
     setParticipants((data ?? []) as Participant[]);
+  }
+
+  async function searchExistingParticipants() {
+    if (searchTerm.trim().length < 2) { setError("Enter at least two characters to search."); return; }
+    setSearching(true); setError(""); setSearchResults([]);
+    const rpcName = participantMode === "member" ? "search_activity_member_options" : "search_activity_applicant_options";
+    const { data, error: searchError } = await supabase.rpc(rpcName, { p_activity_id: activity.id, p_search: searchTerm.trim() });
+    setSearching(false);
+    if (searchError) { setError(searchError.message); return; }
+    setSearchResults((data ?? []) as Array<Record<string, string>>);
+    if (!data?.length) setNotice("No matching eligible records were found.");
+  }
+
+  async function addExistingParticipant(recordId: string) {
+    setBusyAction(true); setError(""); setNotice("");
+    const rpcName = participantMode === "member" ? "add_activity_member_participant" : "add_activity_applicant_participant";
+    const args = participantMode === "member"
+      ? { p_activity_id: activity.id, p_membership_id: recordId, p_participation_role: role.trim() || null }
+      : { p_activity_id: activity.id, p_application_id: recordId, p_participation_role: role.trim() || null };
+    const { error: addError } = await supabase.rpc(rpcName, args);
+    setBusyAction(false);
+    if (addError) { setError(addError.message); return; }
+    setSearchTerm(""); setSearchResults([]); setRole(""); setShowAddForm(false);
+    setNotice("Participant record added and marked pending verification.");
+    await refreshParticipants(); router.refresh();
   }
 
   async function addNonMember(event: React.FormEvent<HTMLFormElement>) {
@@ -245,31 +274,60 @@ export default function ActivityManager({
           {canAddParticipants && (
             <button type="button" onClick={() => { setShowAddForm((value) => !value); setError(""); }}
               className="bg-[#470112] px-4 py-2.5 text-sm font-bold text-white">
-              {showAddForm ? "Close form" : "+ Add non-member"}
+              {showAddForm ? "Close form" : "+ Add participant"}
             </button>
           )}
         </div>
 
         {showAddForm && (
-          <form onSubmit={addNonMember} className="grid gap-4 border-b border-[#470112]/10 bg-[#faf7f2] p-6 md:grid-cols-3">
-            <label className="text-sm font-bold text-[#241b1d]">Full name
-              <input required maxLength={200} value={fullName} onChange={(e) => setFullName(e.target.value)}
-                className="mt-2 w-full border border-[#470112]/20 bg-white px-3 py-2.5 font-normal" placeholder="Participant's full name" />
-            </label>
-            <label className="text-sm font-bold text-[#241b1d]">Contact <span className="font-normal text-[#241b1d]/50">(optional)</span>
-              <input maxLength={240} value={contact} onChange={(e) => setContact(e.target.value)}
-                className="mt-2 w-full border border-[#470112]/20 bg-white px-3 py-2.5 font-normal" placeholder="Email or phone, if needed" />
-            </label>
-            <label className="text-sm font-bold text-[#241b1d]">Participation role <span className="font-normal text-[#241b1d]/50">(optional)</span>
-              <input maxLength={120} value={role} onChange={(e) => setRole(e.target.value)}
-                className="mt-2 w-full border border-[#470112]/20 bg-white px-3 py-2.5 font-normal" placeholder="e.g. Volunteer" />
-            </label>
-            <div className="md:col-span-3">
-              <button disabled={busyAction} className="bg-[#470112] px-5 py-2.5 text-sm font-bold text-white disabled:opacity-50">
-                {busyAction ? "Adding…" : "Add participant"}
-              </button>
+          <div className="border-b border-[#470112]/10 bg-[#faf7f2] p-6">
+            <div className="mb-5 flex flex-wrap gap-2">
+              {([["member","Existing member"],["applicant","Membership applicant"],["non_member","Non-member volunteer"]] as const).map(([mode,label]) => (
+                <button key={mode} type="button" onClick={() => { setParticipantMode(mode); setSearchResults([]); setSearchTerm(""); setError(""); setNotice(""); }}
+                  className={participantMode===mode ? "bg-[#470112] px-4 py-2 text-sm font-bold text-white" : "border border-[#470112]/20 bg-white px-4 py-2 text-sm font-bold text-[#470112]"}>
+                  {label}
+                </button>
+              ))}
             </div>
-          </form>
+            {participantMode === "non_member" ? (
+              <form onSubmit={addNonMember} className="grid gap-4 md:grid-cols-3">
+                <label className="text-sm font-bold text-[#241b1d]">Full name
+                  <input required maxLength={200} value={fullName} onChange={(e)=>setFullName(e.target.value)} className="mt-2 w-full border border-[#470112]/20 bg-white px-3 py-2.5 font-normal" placeholder="Participant's full name" />
+                </label>
+                <label className="text-sm font-bold text-[#241b1d]">Contact <span className="font-normal text-[#241b1d]/50">(optional)</span>
+                  <input maxLength={240} value={contact} onChange={(e)=>setContact(e.target.value)} className="mt-2 w-full border border-[#470112]/20 bg-white px-3 py-2.5 font-normal" placeholder="Email or phone, if needed" />
+                </label>
+                <label className="text-sm font-bold text-[#241b1d]">Participation role <span className="font-normal text-[#241b1d]/50">(optional)</span>
+                  <input maxLength={120} value={role} onChange={(e)=>setRole(e.target.value)} className="mt-2 w-full border border-[#470112]/20 bg-white px-3 py-2.5 font-normal" placeholder="e.g. Volunteer" />
+                </label>
+                <div className="md:col-span-3"><button disabled={busyAction} className="bg-[#470112] px-5 py-2.5 text-sm font-bold text-white disabled:opacity-50">{busyAction ? "Adding…" : "Add non-member"}</button></div>
+              </form>
+            ) : (
+              <div className="space-y-4">
+                <label className="block text-sm font-bold text-[#241b1d]">
+                  Search {participantMode === "member" ? "members by name or membership number" : "applicants by name"}
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <input value={searchTerm} onChange={(e)=>setSearchTerm(e.target.value)} onKeyDown={(e)=>{if(e.key==="Enter"){e.preventDefault();void searchExistingParticipants();}}}
+                      className="min-w-[240px] flex-1 border border-[#470112]/20 bg-white px-3 py-2.5 font-normal" placeholder={participantMode==="member" ? "Name or SUB-YYYY-000001" : "Applicant name"} />
+                    <button type="button" disabled={searching} onClick={searchExistingParticipants} className="bg-[#470112] px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">{searching ? "Searching…" : "Search"}</button>
+                  </div>
+                </label>
+                <label className="block max-w-md text-sm font-bold text-[#241b1d]">Participation role <span className="font-normal text-[#241b1d]/50">(optional)</span>
+                  <input maxLength={120} value={role} onChange={(e)=>setRole(e.target.value)} className="mt-2 w-full border border-[#470112]/20 bg-white px-3 py-2.5 font-normal" placeholder="e.g. Volunteer" />
+                </label>
+                {searchResults.length>0 && <ul className="divide-y divide-[#470112]/10 border border-[#470112]/10 bg-white">
+                  {searchResults.map(record => {
+                    const id = participantMode==="member" ? record.membership_id : record.application_id;
+                    return <li key={id} className="flex flex-wrap items-center justify-between gap-3 p-4">
+                      <div><p className="font-bold text-[#470112]">{record.display_name}</p><p className="mt-1 text-xs text-[#241b1d]/55">{participantMode==="member" ? [record.membership_number,record.chapter_name,record.membership_status].filter(Boolean).join(" · ") : [record.application_status,record.chapter_name].filter(Boolean).join(" · ")}</p></div>
+                      <button type="button" disabled={busyAction} onClick={()=>addExistingParticipant(id)} className="bg-[#045B01] px-4 py-2 text-xs font-bold text-white disabled:opacity-50">{busyAction ? "Adding…" : "Add to activity"}</button>
+                    </li>;
+                  })}
+                </ul>}
+                <p className="text-xs text-[#241b1d]/55">Existing records are linked directly. No new membership, applicant, or person record is created.</p>
+              </div>
+            )}
+          </div>
         )}
 
         {participants.length === 0 ? (
