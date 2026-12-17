@@ -11,6 +11,13 @@ type DashboardSummary = {
   current_appointments: number;
 };
 
+type DashboardOperations = {
+  pending_account_activations: number;
+  pending_chapter_transfers: number;
+  non_active_memberships: number;
+  inactive_chapters: number;
+};
+
 const dashboardLinks = [
   {
     href: "/admin/chapters",
@@ -53,7 +60,10 @@ export default async function AdminDashboardPage() {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/admin/login");
 
-  const { data, error } = await supabase.rpc("get_national_executive_dashboard_summary");
+  const [{ data, error }, { data: operationsData, error: operationsError }] = await Promise.all([
+    supabase.rpc("get_national_executive_dashboard_summary"),
+    supabase.rpc("get_national_executive_dashboard_operations"),
+  ]);
   if (error || !data?.[0]) {
     return (
       <main className="min-h-screen bg-[#faf7f2]">
@@ -80,6 +90,9 @@ export default async function AdminDashboardPage() {
   }
 
   const summary = data[0] as DashboardSummary;
+  const operations = !operationsError && operationsData?.[0]
+    ? operationsData[0] as DashboardOperations
+    : null;
 
   return (
     <main className="min-h-screen bg-[#faf7f2]">
@@ -100,7 +113,20 @@ export default async function AdminDashboardPage() {
           <MetricCard label="Active members" value={Number(summary.active_members)} detail={`${Number(summary.total_members).toLocaleString("en-PH")} total membership records`} />
           <MetricCard label="Active chapters" value={Number(summary.active_chapters)} detail={`${Number(summary.total_chapters).toLocaleString("en-PH")} total chapter records`} />
           <MetricCard label="Current appointments" value={Number(summary.current_appointments)} detail="Active appointments within their recorded dates" />
+          {operations && (
+            <>
+              <MetricCard label="Pending account activations" value={Number(operations.pending_account_activations)} detail="Member accounts awaiting HR/Membership review" />
+              <MetricCard label="Pending chapter transfers" value={Number(operations.pending_chapter_transfers)} detail="Membership chapter-transfer requests awaiting review" />
+              <MetricCard label="Non-active memberships" value={Number(operations.non_active_memberships)} detail="Membership records not currently marked active" />
+              <MetricCard label="Inactive chapters" value={Number(operations.inactive_chapters)} detail="Chapter records currently marked inactive" />
+            </>
+          )}
         </section>
+        {operationsError && (
+          <p className="mt-4 text-xs text-[#241b1d]/55">
+            Additional operational indicators will appear after the dashboard operations migration is applied.
+          </p>
+        )}
 
         <section className="mt-12">
           <h2 className="text-xl font-extrabold text-[#470112]">Management areas</h2>
@@ -115,7 +141,7 @@ export default async function AdminDashboardPage() {
             ))}
           </div>
         </section>
-        <p className="mt-10 text-xs text-[#241b1d]/50">Figures reflect current database records and do not yet include activity participation or attendance metrics.</p>
+        <p className="mt-10 text-xs text-[#241b1d]/50">Figures reflect current database records. Activity participation, attendance, and certificate metrics will be added with their respective systems.</p>
       </div>
     </main>
   );
