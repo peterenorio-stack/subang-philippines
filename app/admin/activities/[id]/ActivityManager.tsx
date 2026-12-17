@@ -54,8 +54,6 @@ export default function ActivityManager({
   const [reopenReasons, setReopenReasons] = useState<Record<string, string>>({});
   const [correctionReasons, setCorrectionReasons] = useState<Record<string, string>>({});
   const [correctedRoles, setCorrectedRoles] = useState<Record<string, string>>({});
-  const [correctedNames, setCorrectedNames] = useState<Record<string, string>>({});
-  const [correctedContacts, setCorrectedContacts] = useState<Record<string, string>>({});
   const [sessionName, setSessionName] = useState("");
   const [sessionStarts, setSessionStarts] = useState("");
   const [sessionEnds, setSessionEnds] = useState("");
@@ -144,20 +142,11 @@ export default function ActivityManager({
     const reason = correctionReasons[participant.participant_id]?.trim() ?? "";
     if (!reason) { setError("A correction reason is required."); return; }
     setBusyId(participant.participant_id); setError(""); setNotice("");
-    let result;
-    if (participant.participant_type === "non_member") {
-      const name = (correctedNames[participant.participant_id] ?? participant.display_name).trim();
-      const contactValue = correctedContacts[participant.participant_id] ?? "";
-      result = await supabase.rpc("correct_activity_non_member_details", {
-        p_participant_id: participant.participant_id, p_full_name: name, p_contact: contactValue || null, p_correction_reason: reason,
-      });
-    } else {
-      result = await supabase.rpc("correct_activity_participant_role", {
-        p_participant_id: participant.participant_id,
-        p_new_role: correctedRoles[participant.participant_id] ?? participant.participation_role ?? "",
-        p_correction_reason: reason,
-      });
-    }
+    const result = await supabase.rpc("correct_activity_participant_role", {
+      p_participant_id: participant.participant_id,
+      p_new_role: correctedRoles[participant.participant_id] ?? participant.participation_role ?? "",
+      p_correction_reason: reason,
+    });
     setBusyId("");
     if (result.error) { setError(result.error.message); return; }
     setNotice("Participant details corrected. The change and reason were recorded in the audit history.");
@@ -273,7 +262,7 @@ export default function ActivityManager({
             {p.participation_status === "pending" && <><button type="button" disabled={busyId===p.participant_id} onClick={()=>decideParticipant(p.participant_id,"verified")} className="w-fit bg-[#045B01] px-3 py-2 text-xs font-bold text-white disabled:opacity-50">Verify</button><input value={rejectionReasons[p.participant_id]||""} onChange={(e)=>setRejectionReasons((v)=>({...v,[p.participant_id]:e.target.value}))} placeholder="Reason required to reject" className="border border-[#470112]/15 px-2 py-2 text-xs" /><button type="button" disabled={busyId===p.participant_id} onClick={()=>decideParticipant(p.participant_id,"rejected")} className="w-fit border border-red-200 px-3 py-2 text-xs font-bold text-red-800">Reject</button></>}
             {p.participation_status === "rejected" && <><input value={reopenReasons[p.participant_id]||""} onChange={(e)=>setReopenReasons((v)=>({...v,[p.participant_id]:e.target.value}))} placeholder="Reason required to reopen" className="border border-[#470112]/15 px-2 py-2 text-xs" /><button type="button" disabled={busyId===p.participant_id} onClick={()=>reopenParticipant(p.participant_id)} className="w-fit border border-[#470112]/20 px-3 py-2 text-xs font-bold text-[#470112]">Reopen for review</button></>}
             <details className="border-t border-[#470112]/10 pt-2"><summary className="cursor-pointer text-xs font-bold text-[#00619F]">Correct participant details</summary>
-              {p.participant_type==="non_member" ? <><label className="mt-2 block text-xs">Full name<input value={correctedNames[p.participant_id] ?? p.display_name} onChange={(e)=>setCorrectedNames((v)=>({...v,[p.participant_id]:e.target.value}))} className="mt-1 w-full border px-2 py-2" /></label><label className="mt-2 block text-xs">Contact (optional)<input value={correctedContacts[p.participant_id] ?? ""} onChange={(e)=>setCorrectedContacts((v)=>({...v,[p.participant_id]:e.target.value}))} className="mt-1 w-full border px-2 py-2" /></label></> : <label className="mt-2 block text-xs">Participation role<input value={correctedRoles[p.participant_id] ?? p.participation_role ?? ""} onChange={(e)=>setCorrectedRoles((v)=>({...v,[p.participant_id]:e.target.value}))} className="mt-1 w-full border px-2 py-2" /></label>}
+              <label className="mt-2 block text-xs">Participation role<input value={correctedRoles[p.participant_id] ?? p.participation_role ?? ""} onChange={(e)=>setCorrectedRoles((v)=>({...v,[p.participant_id]:e.target.value}))} className="mt-1 w-full border px-2 py-2" /></label>
               <label className="mt-2 block text-xs">Correction reason<input value={correctionReasons[p.participant_id]||""} onChange={(e)=>setCorrectionReasons((v)=>({...v,[p.participant_id]:e.target.value}))} className="mt-1 w-full border px-2 py-2" placeholder="Required for audit history" /></label><button type="button" disabled={busyId===p.participant_id} onClick={()=>correctParticipant(p)} className="mt-2 bg-[#470112] px-3 py-2 text-xs font-bold text-white">Save correction</button>
             </details>
           </div></td></tr>)}</tbody></table></div>}
