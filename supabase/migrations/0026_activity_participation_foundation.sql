@@ -196,7 +196,9 @@ CREATE TABLE public.activity_attendance_records (
         REFERENCES public.activity_participants(id, activity_id)
         ON DELETE RESTRICT,
     CONSTRAINT activity_attendance_records_one_per_session
-        UNIQUE (session_id, participant_id)
+        UNIQUE (session_id, participant_id),
+    CONSTRAINT activity_attendance_records_id_activity_unique
+        UNIQUE (id, activity_id)
 );
 
 CREATE INDEX activity_attendance_records_activity_status_idx
@@ -219,17 +221,26 @@ CREATE TABLE public.activity_record_audit (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     activity_id uuid NOT NULL
         REFERENCES public.activities(id) ON DELETE RESTRICT,
-    participant_id uuid
-        REFERENCES public.activity_participants(id) ON DELETE RESTRICT,
-    attendance_session_id uuid
-        REFERENCES public.activity_attendance_sessions(id) ON DELETE RESTRICT,
-    attendance_record_id uuid
-        REFERENCES public.activity_attendance_records(id) ON DELETE RESTRICT,
+    participant_id uuid,
+    attendance_session_id uuid,
+    attendance_record_id uuid,
     event_type text NOT NULL CHECK (btrim(event_type) <> ''),
     actor_person_id uuid NOT NULL
         REFERENCES public.people(id) ON DELETE RESTRICT,
     event_details jsonb NOT NULL DEFAULT '{}'::jsonb,
     occurred_at timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT activity_audit_participant_activity_fk
+        FOREIGN KEY (participant_id, activity_id)
+        REFERENCES public.activity_participants(id, activity_id)
+        ON DELETE RESTRICT,
+    CONSTRAINT activity_audit_session_activity_fk
+        FOREIGN KEY (attendance_session_id, activity_id)
+        REFERENCES public.activity_attendance_sessions(id, activity_id)
+        ON DELETE RESTRICT,
+    CONSTRAINT activity_audit_attendance_activity_fk
+        FOREIGN KEY (attendance_record_id, activity_id)
+        REFERENCES public.activity_attendance_records(id, activity_id)
+        ON DELETE RESTRICT,
     CONSTRAINT activity_record_audit_target_check CHECK (
         participant_id IS NOT NULL
         OR attendance_session_id IS NOT NULL
