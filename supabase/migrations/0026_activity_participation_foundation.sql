@@ -477,8 +477,11 @@ BEGIN
  IF v_person IS NULL THEN RAISE EXCEPTION 'Membership application not found.'; END IF;
  IF v_application_unit<>v_unit
  THEN RAISE EXCEPTION 'The applicant and activity must belong to the same chapter.'; END IF;
- IF v_application_status IS DISTINCT FROM 'internship' AND NOT v_historical
- THEN RAISE EXCEPTION 'Applicant participation may be added prospectively only during the internship stage.'; END IF;
+ IF (v_application_status IS NULL OR v_application_status NOT IN (
+      'submitted','under_review','internship','membership_interview',
+      'examination','chapter_endorsement','hr_validation','for_final_approval'
+    )) AND NOT v_historical
+ THEN RAISE EXCEPTION 'Prospective applicant participation is limited to applications in an active pre-approval stage.'; END IF;
 
  INSERT INTO public.activity_participants(activity_id,participant_type,application_id,person_id,
    participation_role,added_by_person_id)
