@@ -11,6 +11,7 @@ type MenuName = "organization" | "membership";
 
 const organizationLinks = [
   { href: "/admin/chapters", label: "Chapter directory" },
+  { href: "/admin/activities", label: "Activity registry" },
 ];
 
 const membershipLinks = [
