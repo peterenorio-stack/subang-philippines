@@ -96,7 +96,5 @@ CROSS JOIN chapter_view_permissions wanted
 JOIN public.permissions perm ON perm.code = wanted.permission_code
 ON CONFLICT (position_id, permission_id) DO NOTHING;
 
-COMMENT ON TABLE public.position_permissions IS
-  'Baseline permissions by position. Chapter activity and attendance mappings are added by migration 0027; individual scoped grants remain separate.';
 
 COMMIT;
