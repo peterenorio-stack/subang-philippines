@@ -390,11 +390,14 @@ CREATE OR REPLACE FUNCTION public.add_activity_member_participant(
 ) RETURNS uuid LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path TO 'pg_catalog', 'public'
 AS $function$
-DECLARE v_actor uuid; v_unit uuid; v_person uuid; v_id uuid;
+DECLARE v_actor uuid; v_unit uuid; v_person uuid; v_id uuid; v_status text; v_historical boolean;
 BEGIN
  v_actor:=public.activity_current_actor_person_id();
- SELECT organizing_unit_id INTO v_unit FROM public.activities WHERE id=p_activity_id FOR UPDATE;
+ SELECT organizing_unit_id,status,is_historical INTO v_unit,v_status,v_historical
+ FROM public.activities WHERE id=p_activity_id FOR UPDATE;
  IF v_unit IS NULL THEN RAISE EXCEPTION 'Activity not found.'; END IF;
+ IF v_status='cancelled' OR (v_status='completed' AND NOT v_historical)
+ THEN RAISE EXCEPTION 'Participants may only be added to active activities or completed historical activities.'; END IF;
  IF NOT public.is_subang_national_executive_president()
     AND NOT public.has_permission('events.manage',v_unit)
  THEN RAISE EXCEPTION 'You do not have permission to manage this activity.'; END IF;
@@ -418,12 +421,15 @@ CREATE OR REPLACE FUNCTION public.add_activity_non_member_participant(
 ) RETURNS uuid LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path TO 'pg_catalog', 'public'
 AS $function$
-DECLARE v_actor uuid; v_unit uuid; v_id uuid;
+DECLARE v_actor uuid; v_unit uuid; v_id uuid; v_status text; v_historical boolean;
 BEGIN
  v_actor:=public.activity_current_actor_person_id();
  IF p_full_name IS NULL OR btrim(p_full_name)='' THEN RAISE EXCEPTION 'Participant name is required.'; END IF;
- SELECT organizing_unit_id INTO v_unit FROM public.activities WHERE id=p_activity_id FOR UPDATE;
+ SELECT organizing_unit_id,status,is_historical INTO v_unit,v_status,v_historical
+ FROM public.activities WHERE id=p_activity_id FOR UPDATE;
  IF v_unit IS NULL THEN RAISE EXCEPTION 'Activity not found.'; END IF;
+ IF v_status='cancelled' OR (v_status='completed' AND NOT v_historical)
+ THEN RAISE EXCEPTION 'Participants may only be added to active activities or completed historical activities.'; END IF;
  IF NOT public.is_subang_national_executive_president()
     AND NOT public.has_permission('events.manage',v_unit)
  THEN RAISE EXCEPTION 'You do not have permission to manage this activity.'; END IF;
@@ -488,7 +494,9 @@ BEGIN
  SELECT organizing_unit_id,starts_on,ends_on,status INTO v_activity
  FROM public.activities WHERE id=p_activity_id FOR UPDATE;
  IF v_activity.organizing_unit_id IS NULL THEN RAISE EXCEPTION 'Activity not found.'; END IF;
- IF v_activity.status='cancelled' THEN RAISE EXCEPTION 'Attendance sessions cannot be added to a cancelled activity.'; END IF;
+ IF v_activity.status='cancelled' OR (v_activity.status='completed' AND NOT EXISTS(
+   SELECT 1 FROM public.activities a WHERE a.id=p_activity_id AND a.is_historical))
+ THEN RAISE EXCEPTION 'Attendance sessions may only be added to active activities or completed historical activities.'; END IF;
  IF NOT public.is_subang_national_executive_president()
     AND NOT public.has_permission('events.manage',v_activity.organizing_unit_id)
  THEN RAISE EXCEPTION 'You do not have permission to create attendance sessions.'; END IF;
@@ -519,7 +527,7 @@ BEGIN
    ap.id participant_id,ap.participation_status INTO v_ctx
  FROM public.activity_attendance_sessions s JOIN public.activities a ON a.id=s.activity_id
  JOIN public.activity_participants ap ON ap.id=p_participant_id AND ap.activity_id=s.activity_id
- WHERE s.id=p_session_id FOR UPDATE OF s;
+ WHERE s.id=p_session_id FOR UPDATE OF s,ap;
  IF v_ctx.session_id IS NULL THEN RAISE EXCEPTION 'Session and participant must belong to the same activity.'; END IF;
  IF NOT public.is_subang_national_executive_president()
     AND NOT public.has_permission('attendance.manage',v_ctx.organizing_unit_id)
@@ -599,7 +607,7 @@ AS $function$
 DECLARE v_actor uuid; v_activity record; v_allowed boolean:=false;
 BEGIN
  v_actor:=public.activity_current_actor_person_id();
- IF p_new_status NOT IN('published','ongoing','completed','cancelled')
+ IF p_new_status IS NULL OR p_new_status NOT IN('published','ongoing','completed','cancelled')
  THEN RAISE EXCEPTION 'Unsupported activity status transition.'; END IF;
  SELECT id,status,is_historical,organizing_unit_id INTO v_activity
  FROM public.activities WHERE id=p_activity_id FOR UPDATE;
@@ -683,6 +691,147 @@ BEGIN
  ORDER BY s.starts_at,5;
 END;
 $function$;
+
+
+-- Return the configured sessions for an activity, including sessions with no
+-- attendance yet. This is needed by the activity manager's session interface.
+CREATE OR REPLACE FUNCTION public.get_activity_attendance_sessions(p_activity_id uuid)
+RETURNS TABLE(
+ session_id uuid,session_name text,starts_at timestamptz,ends_at timestamptz,
+ created_by_person_id uuid,created_at timestamptz
+) LANGUAGE plpgsql STABLE SECURITY DEFINER
+SET search_path TO 'pg_catalog','public'
+AS $function$
+DECLARE v_actor uuid; v_unit uuid;
+BEGIN
+ v_actor:=public.activity_current_actor_person_id();
+ SELECT organizing_unit_id INTO v_unit FROM public.activities WHERE id=p_activity_id;
+ IF v_unit IS NULL THEN RAISE EXCEPTION 'Activity not found.'; END IF;
+ IF NOT public.is_subang_national_executive_president()
+   AND NOT public.has_permission('attendance.view',v_unit)
+   AND NOT public.has_permission('attendance.manage',v_unit)
+   AND NOT public.has_permission('events.view',v_unit)
+   AND NOT public.has_permission('events.manage',v_unit)
+ THEN RAISE EXCEPTION 'You do not have permission to view attendance sessions.'; END IF;
+ RETURN QUERY SELECT s.id,s.session_name,s.starts_at,s.ends_at,s.created_by_person_id,s.created_at
+ FROM public.activity_attendance_sessions s
+ WHERE s.activity_id=p_activity_id ORDER BY s.starts_at,s.id;
+END;
+$function$;
+
+-- Corrections preserve the original record ID and append a before/after
+-- snapshot with the mandatory reason. The audit insert and row update are
+-- part of the same transaction, so a failed audit write rolls back the edit.
+CREATE OR REPLACE FUNCTION public.correct_activity_attendance(
+ p_attendance_id uuid,p_attendance_status text,p_attendance_source text,
+ p_checked_in_at timestamptz,p_notes text,p_correction_reason text
+) RETURNS boolean LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+SET search_path TO 'pg_catalog','public'
+AS $function$
+DECLARE v_actor uuid; v_row record; v_checked timestamptz;
+BEGIN
+ v_actor:=public.activity_current_actor_person_id();
+ IF p_correction_reason IS NULL OR btrim(p_correction_reason)=''
+ THEN RAISE EXCEPTION 'A correction reason is required.'; END IF;
+ IF p_attendance_status IS NULL OR p_attendance_status NOT IN('present','absent','excused')
+ THEN RAISE EXCEPTION 'Unsupported attendance status.'; END IF;
+ IF p_attendance_source IS NULL OR p_attendance_source NOT IN('manual','imported')
+ THEN RAISE EXCEPTION 'Unsupported attendance source.'; END IF;
+
+ SELECT ar.*,s.starts_at,s.ends_at,a.organizing_unit_id,a.is_historical,a.status AS activity_status,
+        ap.participation_status
+ INTO v_row
+ FROM public.activity_attendance_records ar
+ JOIN public.activity_attendance_sessions s ON s.id=ar.session_id
+ JOIN public.activities a ON a.id=ar.activity_id
+ JOIN public.activity_participants ap ON ap.id=ar.participant_id
+ WHERE ar.id=p_attendance_id
+ FOR UPDATE OF ar,s,ap;
+
+ IF v_row.id IS NULL THEN RAISE EXCEPTION 'Attendance record not found.'; END IF;
+ IF NOT public.is_subang_national_executive_president()
+   AND NOT public.has_permission('attendance.manage',v_row.organizing_unit_id)
+ THEN RAISE EXCEPTION 'You do not have permission to correct attendance.'; END IF;
+ IF v_row.activity_status='cancelled' THEN RAISE EXCEPTION 'Attendance for a cancelled activity cannot be corrected.'; END IF;
+ IF v_row.participation_status<>'verified' THEN RAISE EXCEPTION 'The participant must remain verified.'; END IF;
+ IF p_attendance_source='imported' AND NOT v_row.is_historical
+ THEN RAISE EXCEPTION 'Imported attendance is reserved for historical activities.'; END IF;
+
+ IF p_attendance_status='present' THEN
+   v_checked:=COALESCE(p_checked_in_at,now());
+   IF p_attendance_source='manual' AND (v_checked<v_row.starts_at OR v_checked>v_row.ends_at)
+   THEN RAISE EXCEPTION 'Manual check-in must occur during the attendance session.'; END IF;
+   IF p_attendance_source='imported' AND p_checked_in_at IS NULL
+   THEN RAISE EXCEPTION 'Imported present records require the original check-in timestamp.'; END IF;
+ ELSE
+   IF p_checked_in_at IS NOT NULL THEN RAISE EXCEPTION 'Absent or excused records cannot have a check-in timestamp.'; END IF;
+   v_checked:=NULL;
+ END IF;
+
+ INSERT INTO public.activity_record_audit(
+   activity_id,participant_id,attendance_session_id,attendance_record_id,
+   event_type,actor_person_id,event_details
+ ) VALUES (
+   v_row.activity_id,v_row.participant_id,v_row.session_id,v_row.id,
+   'attendance.corrected',v_actor,
+   jsonb_build_object(
+     'reason',btrim(p_correction_reason),
+     'before',jsonb_build_object(
+       'attendance_status',v_row.attendance_status,'attendance_source',v_row.attendance_source,
+       'checked_in_at',v_row.checked_in_at,'notes',v_row.notes),
+     'after',jsonb_build_object(
+       'attendance_status',p_attendance_status,'attendance_source',p_attendance_source,
+       'checked_in_at',v_checked,'notes',NULLIF(btrim(p_notes),''))
+   )
+ );
+ UPDATE public.activity_attendance_records
+ SET attendance_status=p_attendance_status,attendance_source=p_attendance_source,
+     checked_in_at=v_checked,notes=NULLIF(btrim(p_notes),''),updated_at=now()
+ WHERE id=p_attendance_id;
+ RETURN TRUE;
+END;
+$function$;
+
+-- A participant's recorded role may be corrected without changing identity,
+-- membership linkage, or verification state. Every change requires a reason.
+CREATE OR REPLACE FUNCTION public.correct_activity_participant_role(
+ p_participant_id uuid,p_new_role text,p_correction_reason text
+) RETURNS boolean LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+SET search_path TO 'pg_catalog','public'
+AS $function$
+DECLARE v_actor uuid; v_row record; v_new_role text;
+BEGIN
+ v_actor:=public.activity_current_actor_person_id();
+ IF p_correction_reason IS NULL OR btrim(p_correction_reason)=''
+ THEN RAISE EXCEPTION 'A correction reason is required.'; END IF;
+ v_new_role:=NULLIF(btrim(p_new_role),'');
+ SELECT ap.id,ap.activity_id,ap.participation_role,a.organizing_unit_id,a.status
+ INTO v_row
+ FROM public.activity_participants ap JOIN public.activities a ON a.id=ap.activity_id
+ WHERE ap.id=p_participant_id FOR UPDATE OF ap,a;
+ IF v_row.id IS NULL THEN RAISE EXCEPTION 'Participant record not found.'; END IF;
+ IF NOT public.is_subang_national_executive_president()
+   AND NOT public.has_permission('events.manage',v_row.organizing_unit_id)
+ THEN RAISE EXCEPTION 'You do not have permission to correct this participant record.'; END IF;
+ IF v_row.status='cancelled' THEN RAISE EXCEPTION 'Participant details for a cancelled activity cannot be corrected.'; END IF;
+ INSERT INTO public.activity_record_audit(activity_id,participant_id,event_type,actor_person_id,event_details)
+ VALUES(v_row.activity_id,p_participant_id,'participant.role_corrected',v_actor,
+   jsonb_build_object('reason',btrim(p_correction_reason),
+     'before',jsonb_build_object('participation_role',v_row.participation_role),
+     'after',jsonb_build_object('participation_role',v_new_role)));
+ UPDATE public.activity_participants SET participation_role=v_new_role,updated_at=now()
+ WHERE id=p_participant_id;
+ RETURN TRUE;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.get_activity_attendance_sessions(uuid) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.get_activity_attendance_sessions(uuid) TO authenticated;
+REVOKE ALL ON FUNCTION public.correct_activity_attendance(uuid,text,text,timestamptz,text,text) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.correct_activity_attendance(uuid,text,text,timestamptz,text,text) TO authenticated;
+REVOKE ALL ON FUNCTION public.correct_activity_participant_role(uuid,text,text) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.correct_activity_participant_role(uuid,text,text) TO authenticated;
+
 
 REVOKE ALL ON FUNCTION public.set_activity_status(uuid,text) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.set_activity_status(uuid,text) TO authenticated;
