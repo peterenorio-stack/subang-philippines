@@ -67,7 +67,7 @@ export default function ActivityManager({
   const [correctionWindowOpen, setCorrectionWindowOpen] = useState(activity.correction_window_open);
   const [correctionWindowReason, setCorrectionWindowReason] = useState("");
 
-  const canManageCompletedRecords = activity.status !== "completed" || correctionWindowOpen;
+  const canManageCompletedRecords = activity.status !== "cancelled" && (activity.status !== "completed" || correctionWindowOpen);
   const canAddParticipants = activity.status !== "cancelled" && canManageCompletedRecords;
   const canManageAttendance = activity.status !== "cancelled" && canManageCompletedRecords;
   const verifiedParticipants = participants.filter((p) => p.participation_status === "verified");
