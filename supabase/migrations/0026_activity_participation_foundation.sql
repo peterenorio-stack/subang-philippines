@@ -46,6 +46,12 @@ COMMENT ON TABLE public.activities IS
 COMMENT ON COLUMN public.activities.is_historical IS
     'True when an activity is being encoded from a past event rather than managed prospectively.';
 
+-- The participant's membership/person pair is enforced by a composite foreign key.
+-- The membership UUID is already a primary key; this additional unique index
+-- provides the exact referenced column pair required by PostgreSQL.
+CREATE UNIQUE INDEX IF NOT EXISTS memberships_id_person_id_activity_fk_idx
+    ON public.memberships (id, person_id);
+
 -- ---------------------------------------------------------------------------
 -- 2. Participant registry
 --    Members link to the exact membership/person pair. Non-members have no
