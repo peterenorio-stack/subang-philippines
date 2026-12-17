@@ -63,8 +63,9 @@ CREATE TABLE public.activity_participants (
     activity_id uuid NOT NULL
         REFERENCES public.activities(id) ON DELETE RESTRICT,
     participant_type text NOT NULL
-        CHECK (participant_type IN ('member', 'non_member')),
+        CHECK (participant_type IN ('member', 'applicant', 'non_member')),
     membership_id uuid,
+    application_id uuid,
     person_id uuid,
     non_member_full_name text,
     non_member_contact text,
@@ -83,6 +84,16 @@ CREATE TABLE public.activity_participants (
         (
             participant_type = 'member'
             AND membership_id IS NOT NULL
+            AND application_id IS NULL
+            AND person_id IS NOT NULL
+            AND non_member_full_name IS NULL
+            AND non_member_contact IS NULL
+        )
+        OR
+        (
+            participant_type = 'applicant'
+            AND membership_id IS NULL
+            AND application_id IS NOT NULL
             AND person_id IS NOT NULL
             AND non_member_full_name IS NULL
             AND non_member_contact IS NULL
@@ -91,6 +102,7 @@ CREATE TABLE public.activity_participants (
         (
             participant_type = 'non_member'
             AND membership_id IS NULL
+            AND application_id IS NULL
             AND person_id IS NULL
             AND non_member_full_name IS NOT NULL
             AND btrim(non_member_full_name) <> ''
@@ -123,12 +135,23 @@ CREATE TABLE public.activity_participants (
     CONSTRAINT activity_participants_membership_person_fk
         FOREIGN KEY (membership_id, person_id)
         REFERENCES public.memberships(id, person_id)
+        ON DELETE RESTRICT,
+    CONSTRAINT activity_participants_application_person_fk
+        FOREIGN KEY (application_id, person_id)
+        REFERENCES public.membership_applications(id, person_id)
         ON DELETE RESTRICT
 );
+
+CREATE UNIQUE INDEX IF NOT EXISTS membership_applications_id_person_id_activity_fk_idx
+    ON public.membership_applications (id, person_id);
 
 CREATE UNIQUE INDEX activity_participants_one_member_per_activity_idx
     ON public.activity_participants (activity_id, membership_id)
     WHERE participant_type = 'member';
+
+CREATE UNIQUE INDEX activity_participants_one_applicant_per_activity_idx
+    ON public.activity_participants (activity_id, application_id)
+    WHERE participant_type = 'applicant';
 
 CREATE INDEX activity_participants_activity_status_idx
     ON public.activity_participants (activity_id, participation_status);
@@ -416,6 +439,46 @@ BEGIN
 END;
 $function$;
 
+CREATE OR REPLACE FUNCTION public.add_activity_applicant_participant(
+ p_activity_id uuid,p_application_id uuid,p_participation_role text DEFAULT NULL
+) RETURNS uuid LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+SET search_path TO 'pg_catalog','public'
+AS $function$
+DECLARE v_actor uuid; v_unit uuid; v_id uuid; v_status text; v_historical boolean;
+        v_application_unit uuid; v_person uuid; v_application_status text;
+BEGIN
+ v_actor:=public.activity_current_actor_person_id();
+ SELECT organizing_unit_id,status,is_historical INTO v_unit,v_status,v_historical
+ FROM public.activities WHERE id=p_activity_id FOR UPDATE;
+ IF v_unit IS NULL THEN RAISE EXCEPTION 'Activity not found.'; END IF;
+ IF v_status='cancelled' OR (v_status='completed' AND NOT v_historical)
+ THEN RAISE EXCEPTION 'Participants may only be added to active activities or completed historical activities.'; END IF;
+ IF NOT public.is_subang_national_executive_president()
+    AND NOT public.has_permission('events.manage',v_unit)
+ THEN RAISE EXCEPTION 'You do not have permission to manage this activity.'; END IF;
+
+ SELECT ma.chapter_unit_id,ma.person_id,ma.status
+ INTO v_application_unit,v_person,v_application_status
+ FROM public.membership_applications ma
+ WHERE ma.id=p_application_id;
+ IF v_person IS NULL THEN RAISE EXCEPTION 'Membership application not found.'; END IF;
+ IF v_application_unit<>v_unit
+ THEN RAISE EXCEPTION 'The applicant and activity must belong to the same chapter.'; END IF;
+ IF v_application_status<>'internship' AND NOT v_historical
+ THEN RAISE EXCEPTION 'Applicant participation may be added prospectively only during the internship stage.'; END IF;
+
+ INSERT INTO public.activity_participants(activity_id,participant_type,application_id,person_id,
+   participation_role,added_by_person_id)
+ VALUES(p_activity_id,'applicant',p_application_id,v_person,
+   NULLIF(btrim(p_participation_role),''),v_actor)
+ RETURNING id INTO v_id;
+ INSERT INTO public.activity_record_audit(activity_id,participant_id,event_type,actor_person_id,event_details)
+ VALUES(p_activity_id,v_id,'participant.added',v_actor,
+   jsonb_build_object('participant_type','applicant','application_id',p_application_id));
+ RETURN v_id;
+END;
+$function$;
+
 CREATE OR REPLACE FUNCTION public.add_activity_non_member_participant(
  p_activity_id uuid,p_full_name text,p_contact text DEFAULT NULL,p_participation_role text DEFAULT NULL
 ) RETURNS uuid LANGUAGE plpgsql VOLATILE SECURITY DEFINER
@@ -586,6 +649,11 @@ REVOKE ALL ON FUNCTION public.get_activities(uuid,text) FROM PUBLIC,anon,authent
 GRANT EXECUTE ON FUNCTION public.get_activities(uuid,text) TO authenticated;
 REVOKE ALL ON FUNCTION public.add_activity_member_participant(uuid,uuid,text) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.add_activity_member_participant(uuid,uuid,text) TO authenticated;
+REVOKE ALL ON FUNCTION public.add_activity_applicant_participant(uuid,uuid,text) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION public.link_verified_service_hours_to_activity(uuid,uuid,text) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.link_verified_service_hours_to_activity(uuid,uuid,text) TO authenticated;
+
+GRANT EXECUTE ON FUNCTION public.add_activity_applicant_participant(uuid,uuid,text) TO authenticated;
 REVOKE ALL ON FUNCTION public.add_activity_non_member_participant(uuid,text,text,text) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.add_activity_non_member_participant(uuid,text,text,text) TO authenticated;
 REVOKE ALL ON FUNCTION public.verify_activity_participant(uuid,text,text) FROM PUBLIC,anon,authenticated;
@@ -649,7 +717,7 @@ BEGIN
  THEN RAISE EXCEPTION 'You do not have permission to view participants for this activity.'; END IF;
  RETURN QUERY
  SELECT ap.id,ap.participant_type,
-   CASE WHEN ap.participant_type='member' THEN COALESCE(NULLIF(pe.preferred_name,''),pe.full_name)
+   CASE WHEN ap.participant_type IN ('member','applicant') THEN COALESCE(NULLIF(pe.preferred_name,''),pe.full_name)
         ELSE ap.non_member_full_name END,
    m.membership_number,ap.participation_role,ap.participation_status,
    ap.added_by_person_id,ap.verified_by_person_id,ap.verified_at,ap.created_at
@@ -680,7 +748,7 @@ BEGIN
  THEN RAISE EXCEPTION 'You do not have permission to view attendance for this activity.'; END IF;
  RETURN QUERY
  SELECT ar.id,ar.session_id,s.session_name,ap.id,
-   CASE WHEN ap.participant_type='member' THEN COALESCE(NULLIF(pe.preferred_name,''),pe.full_name)
+   CASE WHEN ap.participant_type IN ('member','applicant') THEN COALESCE(NULLIF(pe.preferred_name,''),pe.full_name)
         ELSE ap.non_member_full_name END,
    ar.attendance_status,ar.attendance_source,ar.checked_in_at,
    ar.recorded_by_person_id,ar.notes,ar.created_at
@@ -957,6 +1025,72 @@ BEGIN
  UPDATE public.activity_participants SET participation_status='pending',
    verified_by_person_id=NULL,verified_at=NULL,rejection_reason=NULL,updated_at=now()
  WHERE id=p_participant_id;
+ RETURN TRUE;
+END;
+$function$;
+
+-- Link an already verified internship service-hour record to the activity
+-- attended by that applicant. The application, person, activity chapter,
+-- verified applicant participation, and service-hour date must all agree.
+CREATE OR REPLACE FUNCTION public.link_verified_service_hours_to_activity(
+ p_service_hour_record_id uuid,p_activity_id uuid,p_link_reason text
+) RETURNS boolean LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+SET search_path TO 'pg_catalog','public'
+AS $function$
+DECLARE v_actor uuid; v_row record;
+BEGIN
+ v_actor:=public.activity_current_actor_person_id();
+ IF p_link_reason IS NULL OR btrim(p_link_reason)=''
+ THEN RAISE EXCEPTION 'A reason is required to link service hours to an activity.'; END IF;
+
+ SELECT shr.id AS service_hour_id,shr.application_id,shr.person_id,shr.service_date,
+        shr.hours_claimed,shr.verification_status,shr.activity_id AS current_activity_id,
+        ma.chapter_unit_id,ap.id AS participant_id,ap.participation_status,
+        a.organizing_unit_id,a.starts_on,a.ends_on,a.status AS activity_status
+ INTO v_row
+ FROM public.service_hour_records shr
+ JOIN public.membership_applications ma ON ma.id=shr.application_id
+ JOIN public.activities a ON a.id=p_activity_id
+ JOIN public.activity_participants ap
+   ON ap.activity_id=a.id AND ap.application_id=shr.application_id
+  AND ap.person_id=shr.person_id AND ap.participant_type='applicant'
+ WHERE shr.id=p_service_hour_record_id
+ FOR UPDATE OF shr,a,ap;
+
+ IF v_row.service_hour_id IS NULL
+ THEN RAISE EXCEPTION 'The service-hour record and matching applicant participation were not found.'; END IF;
+ IF v_row.chapter_unit_id<>v_row.organizing_unit_id
+ THEN RAISE EXCEPTION 'The service-hour application and activity must belong to the same chapter.'; END IF;
+ IF v_row.participation_status<>'verified'
+ THEN RAISE EXCEPTION 'The applicant participation must be verified before linking service hours.'; END IF;
+ IF v_row.verification_status<>'verified'
+ THEN RAISE EXCEPTION 'Only verified service-hour records may be linked to an activity.'; END IF;
+ IF v_row.service_date<v_row.starts_on OR v_row.service_date>v_row.ends_on
+ THEN RAISE EXCEPTION 'The service date must fall within the activity date range.'; END IF;
+ IF v_row.activity_status='cancelled'
+ THEN RAISE EXCEPTION 'Service hours cannot be linked to a cancelled activity.'; END IF;
+ IF v_row.current_activity_id IS NOT NULL AND v_row.current_activity_id<>p_activity_id
+ THEN RAISE EXCEPTION 'This service-hour record is already linked to another activity.'; END IF;
+ IF NOT public.is_subang_national_executive_president()
+   AND NOT (
+     public.has_permission('events.manage',v_row.organizing_unit_id)
+     AND public.has_permission('service_hours.verify',v_row.organizing_unit_id)
+   )
+ THEN RAISE EXCEPTION 'Both activity-management and service-hour verification permissions are required.'; END IF;
+
+ IF v_row.current_activity_id=p_activity_id THEN RETURN TRUE; END IF;
+
+ INSERT INTO public.activity_record_audit(
+   activity_id,participant_id,event_type,actor_person_id,event_details
+ ) VALUES (
+   p_activity_id,v_row.participant_id,'service_hours.linked',v_actor,
+   jsonb_build_object('service_hour_record_id',v_row.service_hour_id,
+     'application_id',v_row.application_id,'person_id',v_row.person_id,
+     'service_date',v_row.service_date,'hours_claimed',v_row.hours_claimed,
+     'reason',btrim(p_link_reason))
+ );
+ UPDATE public.service_hour_records SET activity_id=p_activity_id,updated_at=now()
+ WHERE id=p_service_hour_record_id;
  RETURN TRUE;
 END;
 $function$;
