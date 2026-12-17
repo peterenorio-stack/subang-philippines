@@ -21,7 +21,7 @@ type Session = { session_id: string; session_name: string; starts_at: string; en
 type Attendance = {
   attendance_id: string; session_id: string; session_name: string; participant_id: string;
   participant_name: string; attendance_status: "present" | "absent" | "excused";
-  attendance_source: "manual" | "imported"; checked_in_at: string | null;
+  attendance_source: "manual" | "imported" | "qr"; checked_in_at: string | null;
   recorded_by_person_id: string; notes: string | null; created_at: string;
 };
 
