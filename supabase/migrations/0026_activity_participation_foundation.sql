@@ -52,6 +52,9 @@ COMMENT ON COLUMN public.activities.is_historical IS
 CREATE UNIQUE INDEX IF NOT EXISTS memberships_id_person_id_activity_fk_idx
     ON public.memberships (id, person_id);
 
+CREATE UNIQUE INDEX IF NOT EXISTS membership_applications_id_person_id_activity_fk_idx
+    ON public.membership_applications (id, person_id);
+
 -- ---------------------------------------------------------------------------
 -- 2. Participant registry
 --    Members link to the exact membership/person pair. Non-members have no
@@ -141,9 +144,6 @@ CREATE TABLE public.activity_participants (
         REFERENCES public.membership_applications(id, person_id)
         ON DELETE RESTRICT
 );
-
-CREATE UNIQUE INDEX IF NOT EXISTS membership_applications_id_person_id_activity_fk_idx
-    ON public.membership_applications (id, person_id);
 
 CREATE UNIQUE INDEX activity_participants_one_member_per_activity_idx
     ON public.activity_participants (activity_id, membership_id)
