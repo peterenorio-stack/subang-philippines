@@ -303,4 +303,290 @@ CREATE INDEX service_hour_records_activity_idx
 COMMENT ON COLUMN public.service_hour_records.activity_id IS
     'Optional link to an official activity. NULL for existing or internship service-hour records that have not been explicitly associated with an activity.';
 
+
+-- 6. Permission-checked RPC layer. Direct table access remains revoked.
+
+CREATE OR REPLACE FUNCTION public.activity_current_actor_person_id()
+RETURNS uuid LANGUAGE plpgsql STABLE SECURITY DEFINER
+SET search_path TO 'pg_catalog', 'public'
+AS $function$
+DECLARE v_person_id uuid;
+BEGIN
+  IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Authentication is required.'; END IF;
+  SELECT up.person_id INTO v_person_id
+  FROM public.user_profiles up JOIN public.people pe ON pe.id=up.person_id
+  WHERE up.auth_user_id=auth.uid() AND pe.is_active=TRUE;
+  IF v_person_id IS NULL THEN RAISE EXCEPTION 'An active person profile linked to this account is required.'; END IF;
+  RETURN v_person_id;
+END;
+$function$;
+REVOKE ALL ON FUNCTION public.activity_current_actor_person_id() FROM PUBLIC, anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.create_activity(
+ p_title text, p_starts_on date, p_ends_on date, p_organizing_unit_id uuid,
+ p_description text DEFAULT NULL, p_activity_type text DEFAULT NULL,
+ p_venue text DEFAULT NULL, p_responsible_person_id uuid DEFAULT NULL,
+ p_is_historical boolean DEFAULT FALSE
+) RETURNS uuid LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+SET search_path TO 'pg_catalog', 'public'
+AS $function$
+DECLARE v_actor uuid; v_id uuid;
+BEGIN
+ v_actor:=public.activity_current_actor_person_id();
+ IF p_title IS NULL OR btrim(p_title)='' OR p_starts_on IS NULL OR p_ends_on IS NULL
+    OR p_ends_on<p_starts_on OR p_organizing_unit_id IS NULL THEN
+   RAISE EXCEPTION 'A title, valid date range, and organizing unit are required.';
+ END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.organizational_units WHERE id=p_organizing_unit_id AND is_active)
+ THEN RAISE EXCEPTION 'The organizing unit does not exist or is inactive.'; END IF;
+ IF p_responsible_person_id IS NOT NULL AND NOT EXISTS(
+   SELECT 1 FROM public.people WHERE id=p_responsible_person_id AND is_active)
+ THEN RAISE EXCEPTION 'The responsible person does not exist or is inactive.'; END IF;
+ IF NOT public.is_subang_national_executive_president()
+    AND NOT public.has_permission('events.manage',p_organizing_unit_id)
+ THEN RAISE EXCEPTION 'You do not have permission to create activities for this unit.'; END IF;
+ INSERT INTO public.activities(title,description,activity_type,starts_on,ends_on,venue,
+   organizing_unit_id,responsible_person_id,status,is_historical,created_by_person_id)
+ VALUES(btrim(p_title),NULLIF(btrim(p_description),''),NULLIF(btrim(p_activity_type),''),
+   p_starts_on,p_ends_on,NULLIF(btrim(p_venue),''),p_organizing_unit_id,
+   p_responsible_person_id,'draft',COALESCE(p_is_historical,FALSE),v_actor)
+ RETURNING id INTO v_id;
+ INSERT INTO public.activity_record_audit(activity_id,event_type,actor_person_id,event_details)
+ VALUES(v_id,'activity.created',v_actor,jsonb_build_object(
+   'title',btrim(p_title),'starts_on',p_starts_on,'ends_on',p_ends_on,
+   'organizing_unit_id',p_organizing_unit_id,'is_historical',COALESCE(p_is_historical,FALSE)));
+ RETURN v_id;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.get_activities(
+ p_organizing_unit_id uuid DEFAULT NULL, p_status text DEFAULT NULL
+) RETURNS TABLE(
+ id uuid,title text,activity_type text,starts_on date,ends_on date,venue text,
+ organizing_unit_id uuid,organizing_unit_name text,responsible_person_id uuid,
+ status text,is_historical boolean,created_at timestamptz,updated_at timestamptz
+) LANGUAGE plpgsql STABLE SECURITY DEFINER
+SET search_path TO 'pg_catalog', 'public'
+AS $function$
+DECLARE v_actor uuid; v_president boolean;
+BEGIN
+ v_actor:=public.activity_current_actor_person_id();
+ v_president:=public.is_subang_national_executive_president();
+ IF p_status IS NOT NULL AND p_status NOT IN('draft','published','ongoing','completed','cancelled')
+ THEN RAISE EXCEPTION 'Unsupported activity status filter.'; END IF;
+ RETURN QUERY SELECT a.id,a.title,a.activity_type,a.starts_on,a.ends_on,a.venue,
+   a.organizing_unit_id,ou.name,a.responsible_person_id,a.status,a.is_historical,a.created_at,a.updated_at
+ FROM public.activities a JOIN public.organizational_units ou ON ou.id=a.organizing_unit_id
+ WHERE (p_organizing_unit_id IS NULL OR a.organizing_unit_id=p_organizing_unit_id)
+   AND (p_status IS NULL OR a.status=p_status)
+   AND (v_president OR public.has_permission('events.view',a.organizing_unit_id)
+        OR public.has_permission('events.manage',a.organizing_unit_id))
+ ORDER BY a.starts_on DESC,a.created_at DESC;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.add_activity_member_participant(
+ p_activity_id uuid,p_membership_id uuid,p_participation_role text DEFAULT NULL
+) RETURNS uuid LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+SET search_path TO 'pg_catalog', 'public'
+AS $function$
+DECLARE v_actor uuid; v_unit uuid; v_person uuid; v_id uuid;
+BEGIN
+ v_actor:=public.activity_current_actor_person_id();
+ SELECT organizing_unit_id INTO v_unit FROM public.activities WHERE id=p_activity_id FOR UPDATE;
+ IF v_unit IS NULL THEN RAISE EXCEPTION 'Activity not found.'; END IF;
+ IF NOT public.is_subang_national_executive_president()
+    AND NOT public.has_permission('events.manage',v_unit)
+ THEN RAISE EXCEPTION 'You do not have permission to manage this activity.'; END IF;
+ SELECT m.person_id INTO v_person FROM public.memberships m
+ JOIN public.people pe ON pe.id=m.person_id
+ WHERE m.id=p_membership_id AND m.status='active' AND pe.is_active;
+ IF v_person IS NULL THEN RAISE EXCEPTION 'An active membership linked to an active person is required.'; END IF;
+ INSERT INTO public.activity_participants(activity_id,participant_type,membership_id,person_id,
+   participation_role,added_by_person_id)
+ VALUES(p_activity_id,'member',p_membership_id,v_person,NULLIF(btrim(p_participation_role),''),v_actor)
+ RETURNING id INTO v_id;
+ INSERT INTO public.activity_record_audit(activity_id,participant_id,event_type,actor_person_id,event_details)
+ VALUES(p_activity_id,v_id,'participant.added',v_actor,jsonb_build_object(
+   'participant_type','member','membership_id',p_membership_id));
+ RETURN v_id;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.add_activity_non_member_participant(
+ p_activity_id uuid,p_full_name text,p_contact text DEFAULT NULL,p_participation_role text DEFAULT NULL
+) RETURNS uuid LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+SET search_path TO 'pg_catalog', 'public'
+AS $function$
+DECLARE v_actor uuid; v_unit uuid; v_id uuid;
+BEGIN
+ v_actor:=public.activity_current_actor_person_id();
+ IF p_full_name IS NULL OR btrim(p_full_name)='' THEN RAISE EXCEPTION 'Participant name is required.'; END IF;
+ SELECT organizing_unit_id INTO v_unit FROM public.activities WHERE id=p_activity_id FOR UPDATE;
+ IF v_unit IS NULL THEN RAISE EXCEPTION 'Activity not found.'; END IF;
+ IF NOT public.is_subang_national_executive_president()
+    AND NOT public.has_permission('events.manage',v_unit)
+ THEN RAISE EXCEPTION 'You do not have permission to manage this activity.'; END IF;
+ INSERT INTO public.activity_participants(activity_id,participant_type,non_member_full_name,
+   non_member_contact,participation_role,added_by_person_id)
+ VALUES(p_activity_id,'non_member',btrim(p_full_name),NULLIF(btrim(p_contact),''),
+   NULLIF(btrim(p_participation_role),''),v_actor) RETURNING id INTO v_id;
+ INSERT INTO public.activity_record_audit(activity_id,participant_id,event_type,actor_person_id,event_details)
+ VALUES(p_activity_id,v_id,'participant.added',v_actor,jsonb_build_object('participant_type','non_member'));
+ RETURN v_id;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.verify_activity_participant(
+ p_participant_id uuid,p_decision text,p_rejection_reason text DEFAULT NULL
+) RETURNS boolean LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+SET search_path TO 'pg_catalog', 'public'
+AS $function$
+DECLARE v_actor uuid; v_row record;
+BEGIN
+ v_actor:=public.activity_current_actor_person_id();
+ IF p_decision NOT IN('verified','rejected') THEN RAISE EXCEPTION 'Decision must be verified or rejected.'; END IF;
+ IF p_decision='rejected' AND (p_rejection_reason IS NULL OR btrim(p_rejection_reason)='')
+ THEN RAISE EXCEPTION 'A rejection reason is required.'; END IF;
+ SELECT ap.*,a.organizing_unit_id INTO v_row FROM public.activity_participants ap
+ JOIN public.activities a ON a.id=ap.activity_id WHERE ap.id=p_participant_id FOR UPDATE OF ap;
+ IF v_row.id IS NULL THEN RAISE EXCEPTION 'Participant record not found.'; END IF;
+ IF NOT public.is_subang_national_executive_president()
+    AND NOT public.has_permission('events.manage',v_row.organizing_unit_id)
+ THEN RAISE EXCEPTION 'You do not have permission to verify participants.'; END IF;
+ IF v_row.participation_status<>'pending' THEN RAISE EXCEPTION 'Only pending records can be decided.'; END IF;
+ IF v_row.added_by_person_id=v_actor OR
+   (v_row.participant_type='member' AND v_row.person_id=v_actor)
+ THEN RAISE EXCEPTION 'You cannot verify a record you submitted or one belonging to you.'; END IF;
+ IF p_decision='verified' THEN
+   UPDATE public.activity_participants SET participation_status='verified',
+     verified_by_person_id=v_actor,verified_at=now(),rejection_reason=NULL,updated_at=now()
+   WHERE id=p_participant_id;
+ ELSE
+   UPDATE public.activity_participants SET participation_status='rejected',
+     verified_by_person_id=NULL,verified_at=NULL,rejection_reason=btrim(p_rejection_reason),updated_at=now()
+   WHERE id=p_participant_id;
+ END IF;
+ INSERT INTO public.activity_record_audit(activity_id,participant_id,event_type,actor_person_id,event_details)
+ VALUES(v_row.activity_id,p_participant_id,'participant.'||p_decision,v_actor,
+   jsonb_build_object('reason',CASE WHEN p_decision='rejected' THEN btrim(p_rejection_reason) ELSE NULL END));
+ RETURN TRUE;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.create_activity_attendance_session(
+ p_activity_id uuid,p_session_name text,p_starts_at timestamptz,p_ends_at timestamptz
+) RETURNS uuid LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+SET search_path TO 'pg_catalog', 'public'
+AS $function$
+DECLARE v_actor uuid; v_activity record; v_id uuid;
+BEGIN
+ v_actor:=public.activity_current_actor_person_id();
+ IF p_session_name IS NULL OR btrim(p_session_name)='' OR p_starts_at IS NULL
+   OR p_ends_at IS NULL OR p_ends_at<=p_starts_at
+ THEN RAISE EXCEPTION 'A session name and valid time range are required.'; END IF;
+ SELECT organizing_unit_id,starts_on,ends_on INTO v_activity
+ FROM public.activities WHERE id=p_activity_id FOR UPDATE;
+ IF v_activity.organizing_unit_id IS NULL THEN RAISE EXCEPTION 'Activity not found.'; END IF;
+ IF NOT public.is_subang_national_executive_president()
+    AND NOT public.has_permission('events.manage',v_activity.organizing_unit_id)
+ THEN RAISE EXCEPTION 'You do not have permission to create attendance sessions.'; END IF;
+ IF (p_starts_at AT TIME ZONE 'Asia/Manila')::date<v_activity.starts_on
+   OR (p_ends_at AT TIME ZONE 'Asia/Manila')::date>v_activity.ends_on
+ THEN RAISE EXCEPTION 'Session must fall within the activity dates in Philippine time.'; END IF;
+ INSERT INTO public.activity_attendance_sessions(activity_id,session_name,starts_at,ends_at,created_by_person_id)
+ VALUES(p_activity_id,btrim(p_session_name),p_starts_at,p_ends_at,v_actor) RETURNING id INTO v_id;
+ INSERT INTO public.activity_record_audit(activity_id,attendance_session_id,event_type,actor_person_id,event_details)
+ VALUES(p_activity_id,v_id,'attendance_session.created',v_actor,
+   jsonb_build_object('session_name',btrim(p_session_name),'starts_at',p_starts_at,'ends_at',p_ends_at));
+ RETURN v_id;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.record_activity_attendance(
+ p_session_id uuid,p_participant_id uuid,p_attendance_status text,
+ p_attendance_source text DEFAULT 'manual',p_checked_in_at timestamptz DEFAULT NULL,p_notes text DEFAULT NULL
+) RETURNS uuid LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+SET search_path TO 'pg_catalog', 'public'
+AS $function$
+DECLARE v_actor uuid; v_ctx record; v_checked timestamptz; v_id uuid;
+BEGIN
+ v_actor:=public.activity_current_actor_person_id();
+ IF p_attendance_status NOT IN('present','absent','excused') THEN RAISE EXCEPTION 'Unsupported attendance status.'; END IF;
+ IF p_attendance_source NOT IN('manual','imported') THEN RAISE EXCEPTION 'Unsupported attendance source.'; END IF;
+ SELECT s.id session_id,s.activity_id,s.starts_at,s.ends_at,a.organizing_unit_id,a.is_historical,
+   ap.id participant_id,ap.participation_status INTO v_ctx
+ FROM public.activity_attendance_sessions s JOIN public.activities a ON a.id=s.activity_id
+ JOIN public.activity_participants ap ON ap.id=p_participant_id AND ap.activity_id=s.activity_id
+ WHERE s.id=p_session_id FOR UPDATE OF s;
+ IF v_ctx.session_id IS NULL THEN RAISE EXCEPTION 'Session and participant must belong to the same activity.'; END IF;
+ IF NOT public.is_subang_national_executive_president()
+    AND NOT public.has_permission('attendance.manage',v_ctx.organizing_unit_id)
+ THEN RAISE EXCEPTION 'You do not have permission to record attendance.'; END IF;
+ IF v_ctx.participation_status<>'verified' THEN RAISE EXCEPTION 'Only verified participants can have attendance recorded.'; END IF;
+ IF p_attendance_source='imported' AND NOT v_ctx.is_historical
+ THEN RAISE EXCEPTION 'Imported attendance is reserved for historical activities.'; END IF;
+ IF p_attendance_status='present' THEN
+   v_checked:=COALESCE(p_checked_in_at,now());
+   IF p_attendance_source='manual' AND (v_checked<v_ctx.starts_at OR v_checked>v_ctx.ends_at)
+   THEN RAISE EXCEPTION 'Manual check-in must occur during the attendance session.'; END IF;
+   IF p_attendance_source='imported' AND p_checked_in_at IS NULL
+   THEN RAISE EXCEPTION 'Imported present records require the original check-in timestamp.'; END IF;
+ ELSE
+   IF p_checked_in_at IS NOT NULL THEN RAISE EXCEPTION 'Absent or excused records cannot have a check-in timestamp.'; END IF;
+   v_checked:=NULL;
+ END IF;
+ INSERT INTO public.activity_attendance_records(activity_id,session_id,participant_id,attendance_status,
+   attendance_source,checked_in_at,recorded_by_person_id,notes)
+ VALUES(v_ctx.activity_id,p_session_id,p_participant_id,p_attendance_status,p_attendance_source,
+   v_checked,v_actor,NULLIF(btrim(p_notes),'')) RETURNING id INTO v_id;
+ INSERT INTO public.activity_record_audit(activity_id,participant_id,attendance_session_id,
+   attendance_record_id,event_type,actor_person_id,event_details)
+ VALUES(v_ctx.activity_id,p_participant_id,p_session_id,v_id,'attendance.recorded',v_actor,
+   jsonb_build_object('attendance_status',p_attendance_status,'attendance_source',p_attendance_source,
+   'checked_in_at',v_checked));
+ RETURN v_id;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.get_activity_audit(p_activity_id uuid,p_limit integer DEFAULT 100)
+RETURNS TABLE(id uuid,event_type text,actor_person_id uuid,actor_name text,event_details jsonb,occurred_at timestamptz)
+LANGUAGE plpgsql STABLE SECURITY DEFINER
+SET search_path TO 'pg_catalog', 'public'
+AS $function$
+DECLARE v_actor uuid; v_unit uuid;
+BEGIN
+ v_actor:=public.activity_current_actor_person_id();
+ IF p_limit IS NULL OR p_limit<1 OR p_limit>500 THEN RAISE EXCEPTION 'Limit must be between 1 and 500.'; END IF;
+ SELECT organizing_unit_id INTO v_unit FROM public.activities WHERE public.activities.id=p_activity_id;
+ IF v_unit IS NULL THEN RAISE EXCEPTION 'Activity not found.'; END IF;
+ IF NOT public.is_subang_national_executive_president()
+    AND NOT public.has_permission('audit_logs.view',v_unit)
+ THEN RAISE EXCEPTION 'You do not have permission to view this audit history.'; END IF;
+ RETURN QUERY SELECT ar.id,ar.event_type,ar.actor_person_id,pe.full_name,ar.event_details,ar.occurred_at
+ FROM public.activity_record_audit ar JOIN public.people pe ON pe.id=ar.actor_person_id
+ WHERE ar.activity_id=p_activity_id ORDER BY ar.occurred_at DESC,ar.id DESC LIMIT p_limit;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.create_activity(text,date,date,uuid,text,text,text,uuid,boolean) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.create_activity(text,date,date,uuid,text,text,text,uuid,boolean) TO authenticated;
+REVOKE ALL ON FUNCTION public.get_activities(uuid,text) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.get_activities(uuid,text) TO authenticated;
+REVOKE ALL ON FUNCTION public.add_activity_member_participant(uuid,uuid,text) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.add_activity_member_participant(uuid,uuid,text) TO authenticated;
+REVOKE ALL ON FUNCTION public.add_activity_non_member_participant(uuid,text,text,text) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.add_activity_non_member_participant(uuid,text,text,text) TO authenticated;
+REVOKE ALL ON FUNCTION public.verify_activity_participant(uuid,text,text) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.verify_activity_participant(uuid,text,text) TO authenticated;
+REVOKE ALL ON FUNCTION public.create_activity_attendance_session(uuid,text,timestamptz,timestamptz) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.create_activity_attendance_session(uuid,text,timestamptz,timestamptz) TO authenticated;
+REVOKE ALL ON FUNCTION public.record_activity_attendance(uuid,uuid,text,text,timestamptz,text) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.record_activity_attendance(uuid,uuid,text,text,timestamptz,text) TO authenticated;
+REVOKE ALL ON FUNCTION public.get_activity_audit(uuid,integer) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.get_activity_audit(uuid,integer) TO authenticated;
+
+COMMENT ON FUNCTION public.record_activity_attendance(uuid,uuid,text,text,timestamptz,text) IS
+ 'Records one attendance entry per verified participant/session. Imported entries are restricted to historical activities; QR check-in is not enabled.';
+
 COMMIT;
