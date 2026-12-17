@@ -438,7 +438,8 @@ BEGIN
  THEN RAISE EXCEPTION 'You do not have permission to manage this activity.'; END IF;
  SELECT m.person_id INTO v_person FROM public.memberships m
  JOIN public.people pe ON pe.id=m.person_id
- WHERE m.id=p_membership_id AND m.status='active' AND pe.is_active;
+ WHERE m.id=p_membership_id
+   AND (v_historical OR (m.status='active' AND pe.is_active));
  IF v_person IS NULL THEN RAISE EXCEPTION 'An active membership linked to an active person is required.'; END IF;
  INSERT INTO public.activity_participants(activity_id,participant_type,membership_id,person_id,
    participation_role,added_by_person_id)
