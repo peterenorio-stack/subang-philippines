@@ -28,11 +28,7 @@ const statusLabels: Record<Activity["status"], string> = { draft: "Draft", publi
 const participantStatusLabels: Record<Participant["participation_status"], string> = { pending: "Pending verification", verified: "Verified", rejected: "Rejected" };
 function formatDate(value: string) { return new Date(value + "T00:00:00").toLocaleDateString("en-PH", { year: "numeric", month: "long", day: "numeric" }); }
 function formatTimestamp(value: string) { return new Date(value).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Manila" }); }
-function localDateTimeValue(value: string) {
-  const date = new Date(value);
-  const parts = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Manila", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(date);
-  return parts.replace(" ", "T");
-}
+function toPhilippineIso(value: string) { return new Date(value + (value.length === 16 ? ":00+08:00" : "+08:00")).toISOString(); }
 
 export default function ActivityManager({
   activity, initialParticipants, initialAudit, initialSessions, initialAttendance,
@@ -171,7 +167,7 @@ export default function ActivityManager({
     setBusyAction(true); setError(""); setNotice("");
     const { error: createError } = await supabase.rpc("create_activity_attendance_session", {
       p_activity_id: activity.id, p_session_name: sessionName.trim(),
-      p_starts_at: new Date(sessionStarts).toISOString(), p_ends_at: new Date(sessionEnds).toISOString(),
+      p_starts_at: toPhilippineIso(sessionStarts), p_ends_at: toPhilippineIso(sessionEnds),
     });
     setBusyAction(false);
     if (createError) { setError(createError.message); return; }
@@ -192,7 +188,7 @@ export default function ActivityManager({
     const { error: recordError } = await supabase.rpc("record_activity_attendance", {
       p_session_id: session.session_id, p_participant_id: participant.participant_id,
       p_attendance_status: draft.status, p_attendance_source: "manual",
-      p_checked_in_at: draft.status === "present" ? new Date(draft.checkedAt).toISOString() : null,
+      p_checked_in_at: draft.status === "present" ? toPhilippineIso(draft.checkedAt) : null,
       p_notes: draft.notes.trim() || null,
     });
     setBusyId("");
