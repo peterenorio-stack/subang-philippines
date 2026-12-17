@@ -20,6 +20,12 @@ type DashboardOperations = {
 
 const dashboardLinks = [
   {
+    href: "/admin/activities",
+    title: "Activity registry",
+    description: "View official activities recorded within your organizational permission scope.",
+    group: "Programs and activities",
+  },
+  {
     href: "/admin/chapters",
     title: "Chapter directory",
     description: "Review Subang chapters and their organizational placement.",
