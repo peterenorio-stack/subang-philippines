@@ -157,7 +157,7 @@ BEGIN
           WHERE ap.activity_id = p_activity_id
             AND ap.application_id = ma.id
       )
-    ORDER BY pe.full_name, ma.created_at DESC
+    ORDER BY pe.full_name, ma.id
     LIMIT 30;
 END;
 $function$;
