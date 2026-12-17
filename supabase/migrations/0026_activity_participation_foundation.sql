@@ -454,9 +454,11 @@ BEGIN
  IF p_decision IS NULL OR p_decision NOT IN('verified','rejected') THEN RAISE EXCEPTION 'Decision must be verified or rejected.'; END IF;
  IF p_decision='rejected' AND (p_rejection_reason IS NULL OR btrim(p_rejection_reason)='')
  THEN RAISE EXCEPTION 'A rejection reason is required.'; END IF;
- SELECT ap.*,a.organizing_unit_id INTO v_row FROM public.activity_participants ap
- JOIN public.activities a ON a.id=ap.activity_id WHERE ap.id=p_participant_id FOR UPDATE OF ap;
+ SELECT ap.*,a.organizing_unit_id,a.status AS activity_status INTO v_row
+ FROM public.activity_participants ap JOIN public.activities a ON a.id=ap.activity_id
+ WHERE ap.id=p_participant_id FOR UPDATE OF ap,a;
  IF v_row.id IS NULL THEN RAISE EXCEPTION 'Participant record not found.'; END IF;
+ IF v_row.activity_status='cancelled' THEN RAISE EXCEPTION 'Participants in a cancelled activity cannot be verified.'; END IF;
  IF NOT public.is_subang_national_executive_president()
     AND NOT public.has_permission('events.manage',v_row.organizing_unit_id)
  THEN RAISE EXCEPTION 'You do not have permission to verify participants.'; END IF;
@@ -526,7 +528,7 @@ BEGIN
    ap.id participant_id,ap.participation_status INTO v_ctx
  FROM public.activity_attendance_sessions s JOIN public.activities a ON a.id=s.activity_id
  JOIN public.activity_participants ap ON ap.id=p_participant_id AND ap.activity_id=s.activity_id
- WHERE s.id=p_session_id FOR UPDATE OF s,ap;
+ WHERE s.id=p_session_id FOR UPDATE OF s,a,ap;
  IF v_ctx.session_id IS NULL THEN RAISE EXCEPTION 'Session and participant must belong to the same activity.'; END IF;
  IF NOT public.is_subang_national_executive_president()
     AND NOT public.has_permission('attendance.manage',v_ctx.organizing_unit_id)
@@ -824,8 +826,146 @@ BEGIN
 END;
 $function$;
 
+
+-- Correct descriptive activity details without changing its organizing unit,
+-- historical classification, identity, or lifecycle status.
+CREATE OR REPLACE FUNCTION public.correct_activity_details(
+ p_activity_id uuid,p_title text,p_description text,p_activity_type text,
+ p_starts_on date,p_ends_on date,p_venue text,p_responsible_person_id uuid,
+ p_correction_reason text
+) RETURNS boolean LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+SET search_path TO 'pg_catalog','public'
+AS $function$
+DECLARE v_actor uuid; v_row record;
+BEGIN
+ v_actor:=public.activity_current_actor_person_id();
+ IF p_correction_reason IS NULL OR btrim(p_correction_reason)=''
+ THEN RAISE EXCEPTION 'A correction reason is required.'; END IF;
+ IF p_title IS NULL OR btrim(p_title)='' OR p_starts_on IS NULL
+   OR p_ends_on IS NULL OR p_ends_on<p_starts_on
+ THEN RAISE EXCEPTION 'A title and valid activity date range are required.'; END IF;
+ IF p_responsible_person_id IS NOT NULL AND NOT EXISTS(
+   SELECT 1 FROM public.people WHERE id=p_responsible_person_id AND is_active=TRUE)
+ THEN RAISE EXCEPTION 'The responsible person does not exist or is inactive.'; END IF;
+
+ SELECT a.id,a.title,a.description,a.activity_type,a.starts_on,a.ends_on,a.venue,
+        a.responsible_person_id,a.organizing_unit_id,a.status
+ INTO v_row FROM public.activities a
+ WHERE a.id=p_activity_id FOR UPDATE;
+ IF v_row.id IS NULL THEN RAISE EXCEPTION 'Activity not found.'; END IF;
+ IF NOT public.is_subang_national_executive_president()
+   AND NOT public.has_permission('events.manage',v_row.organizing_unit_id)
+ THEN RAISE EXCEPTION 'You do not have permission to correct this activity.'; END IF;
+ IF v_row.status='cancelled' THEN RAISE EXCEPTION 'A cancelled activity cannot be edited.'; END IF;
+ IF EXISTS(
+   SELECT 1 FROM public.activity_attendance_sessions s
+   WHERE s.activity_id=p_activity_id
+     AND ((s.starts_at AT TIME ZONE 'Asia/Manila')::date<p_starts_on
+       OR (s.ends_at AT TIME ZONE 'Asia/Manila')::date>p_ends_on)
+ )
+ THEN RAISE EXCEPTION 'The corrected activity dates must contain every existing attendance session.'; END IF;
+
+ INSERT INTO public.activity_record_audit(activity_id,event_type,actor_person_id,event_details)
+ VALUES(p_activity_id,'activity.details_corrected',v_actor,
+   jsonb_build_object('reason',btrim(p_correction_reason),
+     'before',jsonb_build_object('title',v_row.title,'description',v_row.description,
+       'activity_type',v_row.activity_type,'starts_on',v_row.starts_on,'ends_on',v_row.ends_on,
+       'venue',v_row.venue,'responsible_person_id',v_row.responsible_person_id),
+     'after',jsonb_build_object('title',btrim(p_title),'description',p_description,
+       'activity_type',NULLIF(btrim(p_activity_type),''),'starts_on',p_starts_on,'ends_on',p_ends_on,
+       'venue',NULLIF(btrim(p_venue),''),'responsible_person_id',p_responsible_person_id)));
+ UPDATE public.activities SET title=btrim(p_title),description=p_description,
+   activity_type=NULLIF(btrim(p_activity_type),''),starts_on=p_starts_on,ends_on=p_ends_on,
+   venue=NULLIF(btrim(p_venue),''),responsible_person_id=p_responsible_person_id,updated_at=now()
+ WHERE id=p_activity_id;
+ RETURN TRUE;
+END;
+$function$;
+
+-- Correct a non-member's identifying details. Member identity is deliberately
+-- immutable here and must continue to come from the official people/membership
+-- records rather than being edited on an activity participation row.
+CREATE OR REPLACE FUNCTION public.correct_activity_non_member_details(
+ p_participant_id uuid,p_full_name text,p_contact text,p_correction_reason text
+) RETURNS boolean LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+SET search_path TO 'pg_catalog','public'
+AS $function$
+DECLARE v_actor uuid; v_row record; v_name text; v_contact text;
+BEGIN
+ v_actor:=public.activity_current_actor_person_id();
+ IF p_correction_reason IS NULL OR btrim(p_correction_reason)=''
+ THEN RAISE EXCEPTION 'A correction reason is required.'; END IF;
+ IF p_full_name IS NULL OR btrim(p_full_name)=''
+ THEN RAISE EXCEPTION 'A non-member participant name is required.'; END IF;
+ v_name:=btrim(p_full_name); v_contact:=NULLIF(btrim(p_contact),'');
+ SELECT ap.id,ap.activity_id,ap.participant_type,ap.non_member_full_name,
+        ap.non_member_contact,a.organizing_unit_id,a.status
+ INTO v_row FROM public.activity_participants ap
+ JOIN public.activities a ON a.id=ap.activity_id
+ WHERE ap.id=p_participant_id FOR UPDATE OF ap,a;
+ IF v_row.id IS NULL THEN RAISE EXCEPTION 'Participant record not found.'; END IF;
+ IF v_row.participant_type<>'non_member'
+ THEN RAISE EXCEPTION 'Only non-member participant details can be corrected here.'; END IF;
+ IF NOT public.is_subang_national_executive_president()
+   AND NOT public.has_permission('events.manage',v_row.organizing_unit_id)
+ THEN RAISE EXCEPTION 'You do not have permission to correct this participant.'; END IF;
+ IF v_row.status='cancelled' THEN RAISE EXCEPTION 'Participant details for a cancelled activity cannot be corrected.'; END IF;
+ INSERT INTO public.activity_record_audit(activity_id,participant_id,event_type,actor_person_id,event_details)
+ VALUES(v_row.activity_id,p_participant_id,'participant.details_corrected',v_actor,
+   jsonb_build_object('reason',btrim(p_correction_reason),
+     'before',jsonb_build_object('full_name',v_row.non_member_full_name,'contact',v_row.non_member_contact),
+     'after',jsonb_build_object('full_name',v_name,'contact',v_contact)));
+ UPDATE public.activity_participants SET non_member_full_name=v_name,
+   non_member_contact=v_contact,updated_at=now() WHERE id=p_participant_id;
+ RETURN TRUE;
+END;
+$function$;
+
+-- Reopen a rejected participation record for review after a correction or
+-- additional evidence. The rejection remains permanently visible in audit.
+CREATE OR REPLACE FUNCTION public.reopen_activity_participant(
+ p_participant_id uuid,p_reopening_reason text
+) RETURNS boolean LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+SET search_path TO 'pg_catalog','public'
+AS $function$
+DECLARE v_actor uuid; v_row record;
+BEGIN
+ v_actor:=public.activity_current_actor_person_id();
+ IF p_reopening_reason IS NULL OR btrim(p_reopening_reason)=''
+ THEN RAISE EXCEPTION 'A reopening reason is required.'; END IF;
+ SELECT ap.id,ap.activity_id,ap.participation_status,ap.rejection_reason,
+        ap.added_by_person_id,ap.person_id,a.organizing_unit_id,a.status
+ INTO v_row FROM public.activity_participants ap
+ JOIN public.activities a ON a.id=ap.activity_id
+ WHERE ap.id=p_participant_id FOR UPDATE OF ap,a;
+ IF v_row.id IS NULL THEN RAISE EXCEPTION 'Participant record not found.'; END IF;
+ IF v_row.participation_status<>'rejected'
+ THEN RAISE EXCEPTION 'Only rejected participant records can be reopened.'; END IF;
+ IF v_row.status='cancelled' THEN RAISE EXCEPTION 'A participant record for a cancelled activity cannot be reopened.'; END IF;
+ IF NOT public.is_subang_national_executive_president()
+   AND NOT public.has_permission('events.manage',v_row.organizing_unit_id)
+ THEN RAISE EXCEPTION 'You do not have permission to reopen this participant record.'; END IF;
+ IF v_row.added_by_person_id=v_actor OR v_row.person_id=v_actor
+ THEN RAISE EXCEPTION 'You cannot reopen your own submitted or personal participation record.'; END IF;
+ INSERT INTO public.activity_record_audit(activity_id,participant_id,event_type,actor_person_id,event_details)
+ VALUES(v_row.activity_id,p_participant_id,'participant.reopened',v_actor,
+   jsonb_build_object('previous_rejection_reason',v_row.rejection_reason,
+     'reopening_reason',btrim(p_reopening_reason)));
+ UPDATE public.activity_participants SET participation_status='pending',
+   verified_by_person_id=NULL,verified_at=NULL,rejection_reason=NULL,updated_at=now()
+ WHERE id=p_participant_id;
+ RETURN TRUE;
+END;
+$function$;
+
 REVOKE ALL ON FUNCTION public.get_activity_attendance_sessions(uuid) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.get_activity_attendance_sessions(uuid) TO authenticated;
+REVOKE ALL ON FUNCTION public.correct_activity_details(uuid,text,text,text,date,date,text,uuid,text) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.correct_activity_details(uuid,text,text,text,date,date,text,uuid,text) TO authenticated;
+REVOKE ALL ON FUNCTION public.correct_activity_non_member_details(uuid,text,text,text) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.correct_activity_non_member_details(uuid,text,text,text) TO authenticated;
+REVOKE ALL ON FUNCTION public.reopen_activity_participant(uuid,text) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.reopen_activity_participant(uuid,text) TO authenticated;
 REVOKE ALL ON FUNCTION public.correct_activity_attendance(uuid,text,text,timestamptz,text,text) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.correct_activity_attendance(uuid,text,text,timestamptz,text,text) TO authenticated;
 REVOKE ALL ON FUNCTION public.correct_activity_participant_role(uuid,text,text) FROM PUBLIC,anon,authenticated;
