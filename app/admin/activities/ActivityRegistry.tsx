@@ -58,6 +58,15 @@ const statusLabels: Record<ActivityRow["status"], string> = {
   cancelled: "Cancelled",
 };
 
+function todayInManila() {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Manila",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+}
+
 function formatDate(value: string) {
   return new Date(value + "T00:00:00").toLocaleDateString("en-PH", {
     year: "numeric",
@@ -214,7 +223,7 @@ export default function ActivityRegistry({
             </label>
             <label className="block text-sm font-bold text-[#241b1d]">
               End date
-              <input required type="date" min={form.startsOn || undefined} value={form.endsOn} onChange={(event) => setForm((current) => ({ ...current, endsOn: event.target.value }))} className="mt-2 w-full border border-[#470112]/20 px-4 py-3 font-normal" />
+              <input required type="date" min={form.startsOn || undefined} max={form.isHistorical ? todayInManila() : undefined} value={form.endsOn} onChange={(event) => setForm((current) => ({ ...current, endsOn: event.target.value }))} className="mt-2 w-full border border-[#470112]/20 px-4 py-3 font-normal" />
             </label>
             <label className="block text-sm font-bold text-[#241b1d] md:col-span-2">
               Venue <span className="font-normal text-[#241b1d]/50">(optional)</span>
