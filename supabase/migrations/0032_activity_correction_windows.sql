@@ -51,7 +51,8 @@ BEGIN
   SELECT (a.status = 'completed' AND NOT a.correction_window_open)
     INTO v_locked
   FROM public.activities a
-  WHERE a.id = v_activity_id;
+  WHERE a.id = v_activity_id
+  FOR UPDATE;
 
   IF COALESCE(v_locked, false) THEN
     RAISE EXCEPTION 'This activity is completed and locked. An authorized executive must open its correction window before changing its records.';
