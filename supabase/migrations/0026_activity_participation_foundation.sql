@@ -648,7 +648,7 @@ BEGIN
  LEFT JOIN public.people pe ON pe.id=ap.person_id
  LEFT JOIN public.memberships m ON m.id=ap.membership_id
  WHERE ap.activity_id=p_activity_id
- ORDER BY display_name,ap.created_at;
+ ORDER BY 3,ap.created_at;
 END;
 $function$;
 
@@ -680,7 +680,7 @@ BEGIN
  JOIN public.activity_participants ap ON ap.id=ar.participant_id
  LEFT JOIN public.people pe ON pe.id=ap.person_id
  WHERE ar.activity_id=p_activity_id
- ORDER BY s.starts_at,participant_name;
+ ORDER BY s.starts_at,5;
 END;
 $function$;
 
