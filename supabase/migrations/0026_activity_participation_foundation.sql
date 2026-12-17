@@ -381,8 +381,15 @@ BEGIN
  RETURNING id INTO v_id;
  INSERT INTO public.activity_record_audit(activity_id,event_type,actor_person_id,event_details)
  VALUES(v_id,'activity.created',v_actor,jsonb_build_object(
-   'title',btrim(p_title),'starts_on',p_starts_on,'ends_on',p_ends_on,
-   'organizing_unit_id',p_organizing_unit_id,'is_historical',COALESCE(p_is_historical,FALSE)));
+   'title',btrim(p_title),
+   'description',NULLIF(btrim(p_description),''),
+   'activity_type',NULLIF(btrim(p_activity_type),''),
+   'starts_on',p_starts_on,
+   'ends_on',p_ends_on,
+   'venue',NULLIF(btrim(p_venue),''),
+   'organizing_unit_id',p_organizing_unit_id,
+   'responsible_person_id',p_responsible_person_id,
+   'is_historical',COALESCE(p_is_historical,FALSE)));
  RETURN v_id;
 END;
 $function$;
