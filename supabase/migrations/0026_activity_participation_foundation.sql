@@ -445,7 +445,7 @@ AS $function$
 DECLARE v_actor uuid; v_row record;
 BEGIN
  v_actor:=public.activity_current_actor_person_id();
- IF p_decision NOT IN('verified','rejected') THEN RAISE EXCEPTION 'Decision must be verified or rejected.'; END IF;
+ IF p_decision IS NULL OR p_decision NOT IN('verified','rejected') THEN RAISE EXCEPTION 'Decision must be verified or rejected.'; END IF;
  IF p_decision='rejected' AND (p_rejection_reason IS NULL OR btrim(p_rejection_reason)='')
  THEN RAISE EXCEPTION 'A rejection reason is required.'; END IF;
  SELECT ap.*,a.organizing_unit_id INTO v_row FROM public.activity_participants ap
@@ -485,9 +485,10 @@ BEGIN
  IF p_session_name IS NULL OR btrim(p_session_name)='' OR p_starts_at IS NULL
    OR p_ends_at IS NULL OR p_ends_at<=p_starts_at
  THEN RAISE EXCEPTION 'A session name and valid time range are required.'; END IF;
- SELECT organizing_unit_id,starts_on,ends_on INTO v_activity
+ SELECT organizing_unit_id,starts_on,ends_on,status INTO v_activity
  FROM public.activities WHERE id=p_activity_id FOR UPDATE;
  IF v_activity.organizing_unit_id IS NULL THEN RAISE EXCEPTION 'Activity not found.'; END IF;
+ IF v_activity.status='cancelled' THEN RAISE EXCEPTION 'Attendance sessions cannot be added to a cancelled activity.'; END IF;
  IF NOT public.is_subang_national_executive_president()
     AND NOT public.has_permission('events.manage',v_activity.organizing_unit_id)
  THEN RAISE EXCEPTION 'You do not have permission to create attendance sessions.'; END IF;
@@ -512,9 +513,9 @@ AS $function$
 DECLARE v_actor uuid; v_ctx record; v_checked timestamptz; v_id uuid;
 BEGIN
  v_actor:=public.activity_current_actor_person_id();
- IF p_attendance_status NOT IN('present','absent','excused') THEN RAISE EXCEPTION 'Unsupported attendance status.'; END IF;
- IF p_attendance_source NOT IN('manual','imported') THEN RAISE EXCEPTION 'Unsupported attendance source.'; END IF;
- SELECT s.id session_id,s.activity_id,s.starts_at,s.ends_at,a.organizing_unit_id,a.is_historical,
+ IF p_attendance_status IS NULL OR p_attendance_status NOT IN('present','absent','excused') THEN RAISE EXCEPTION 'Unsupported attendance status.'; END IF;
+ IF p_attendance_source IS NULL OR p_attendance_source NOT IN('manual','imported') THEN RAISE EXCEPTION 'Unsupported attendance source.'; END IF;
+ SELECT s.id session_id,s.activity_id,s.starts_at,s.ends_at,a.organizing_unit_id,a.is_historical,a.status activity_status,
    ap.id participant_id,ap.participation_status INTO v_ctx
  FROM public.activity_attendance_sessions s JOIN public.activities a ON a.id=s.activity_id
  JOIN public.activity_participants ap ON ap.id=p_participant_id AND ap.activity_id=s.activity_id
@@ -523,6 +524,7 @@ BEGIN
  IF NOT public.is_subang_national_executive_president()
     AND NOT public.has_permission('attendance.manage',v_ctx.organizing_unit_id)
  THEN RAISE EXCEPTION 'You do not have permission to record attendance.'; END IF;
+ IF v_ctx.activity_status NOT IN('published','ongoing','completed') THEN RAISE EXCEPTION 'Attendance cannot be recorded for a draft or cancelled activity.'; END IF;
  IF v_ctx.participation_status<>'verified' THEN RAISE EXCEPTION 'Only verified participants can have attendance recorded.'; END IF;
  IF p_attendance_source='imported' AND NOT v_ctx.is_historical
  THEN RAISE EXCEPTION 'Imported attendance is reserved for historical activities.'; END IF;
