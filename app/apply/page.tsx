@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
   CheckCircle2,
@@ -13,6 +13,25 @@ import {
   Award,
 } from "lucide-react";
 import { Header, Footer, PageIntro } from "../components";
+
+declare global {
+  interface Window {
+    turnstile?: {
+      render: (
+        container: HTMLElement,
+        options: {
+          sitekey: string;
+          action: string;
+          callback: (token: string) => void;
+          "expired-callback": () => void;
+          "error-callback": () => void;
+        }
+      ) => string;
+      remove: (widgetId: string) => void;
+      reset: (widgetId: string) => void;
+    };
+  }
+}
 
 const pathway = [
   {
@@ -159,10 +178,84 @@ function Field({
   );
 }
 
+type PublicChapter = {
+  chapter_id: string;
+  chapter_code: string;
+  chapter_name: string;
+  chapter_level: string;
+  geographic_name: string | null;
+};
+
 export default function ApplyPage() {
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [chapters, setChapters] = useState<PublicChapter[]>([]);
+  const [chaptersLoading, setChaptersLoading] = useState(true);
+  const [applicationReference, setApplicationReference] = useState("");
+  const [emailSent, setEmailSent] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const turnstileContainerRef = useRef<HTMLDivElement>(null);
+  const turnstileWidgetIdRef = useRef<string | null>(null);
+  const turnstileSiteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/apply")
+      .then(async response => {
+        const result = await response.json();
+        if (!response.ok) throw new Error(result?.error || "Unable to load chapters.");
+        return result.chapters as PublicChapter[];
+      })
+      .then(items => { if (active) setChapters(items ?? []); })
+      .catch(loadError => {
+        if (active) setError(loadError instanceof Error ? loadError.message : "Unable to load chapters.");
+      })
+      .finally(() => { if (active) setChaptersLoading(false); });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    let widgetId: string | undefined;
+    const scriptId = "cloudflare-turnstile-script";
+
+    if (!turnstileSiteKey) return;
+
+    const renderWidget = () => {
+      if (cancelled || !window.turnstile || !turnstileContainerRef.current || widgetId) return;
+      widgetId = window.turnstile.render(turnstileContainerRef.current, {
+        sitekey: turnstileSiteKey,
+        action: "membership_application",
+        callback: token => setTurnstileToken(token),
+        "expired-callback": () => setTurnstileToken(""),
+        "error-callback": () => setTurnstileToken(""),
+      });
+      turnstileWidgetIdRef.current = widgetId;
+    };
+
+    const existingScript = document.getElementById(scriptId) as HTMLScriptElement | null;
+    if (window.turnstile) {
+      renderWidget();
+    } else if (existingScript) {
+      existingScript.addEventListener("load", renderWidget);
+    } else {
+      const script = document.createElement("script");
+      script.id = scriptId;
+      script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+      script.async = true;
+      script.defer = true;
+      script.addEventListener("load", renderWidget);
+      document.head.appendChild(script);
+    }
+
+    return () => {
+      cancelled = true;
+      existingScript?.removeEventListener("load", renderWidget);
+      if (widgetId && window.turnstile) window.turnstile.remove(widgetId);
+      turnstileWidgetIdRef.current = null;
+    };
+  }, [turnstileSiteKey]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -190,16 +283,26 @@ export default function ApplyPage() {
           result?.error ||
             "Unable to submit your application. Please review your information and try again."
         );
+        setTurnstileToken("");
+        if (turnstileWidgetIdRef.current && window.turnstile) {
+          window.turnstile.reset(turnstileWidgetIdRef.current);
+        }
         setSubmitting(false);
         return;
       }
 
+      setApplicationReference(result.applicationReference || "");
+      setEmailSent(Boolean(result.emailSent));
       setSubmitting(false);
       setSubmitted(true);
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (submissionError) {
       console.error("Application submission error:", submissionError);
 
+      setTurnstileToken("");
+      if (turnstileWidgetIdRef.current && window.turnstile) {
+        window.turnstile.reset(turnstileWidgetIdRef.current);
+      }
       setSubmitting(false);
       setError(
         "We could not connect to the application service. Please try again later."
@@ -233,9 +336,17 @@ export default function ApplyPage() {
                 application and contact you regarding the next stage.
               </p>
 
+              {applicationReference && (
+                <div className="mt-7 border border-maroon/15 bg-cream p-5">
+                  <p className="text-xs font-bold uppercase tracking-wider text-slate-500">Your application reference</p>
+                  <p className="mt-2 text-xl font-extrabold text-maroon">{applicationReference}</p>
+                  <p className="mt-2 text-xs text-slate-500">Keep this reference for your future correspondence with Subang.</p>
+                </div>
+              )}
+
               <p className="mt-5 text-sm leading-6 text-slate-500">
                 Please keep an eye on the email address and phone number you
-                provided in your application.
+                provided in your application. {emailSent ? "An email notification has been sent to Subang HR." : "Your application is recorded. Email notification may be delayed, but you do not need to submit again."}
               </p>
 
               <div className="mt-8">
@@ -378,6 +489,7 @@ export default function ApplyPage() {
               autoComplete="off"
             />
           </div>
+          <input type="hidden" name="turnstileToken" value={turnstileToken} />
 
           <section className="bg-white py-10 md:py-14">
             <div className="container-wide max-w-5xl">
@@ -416,6 +528,35 @@ export default function ApplyPage() {
                 number="I"
                 title="Personal Information"
               />
+
+                            <div className="mb-10 border border-maroon/15 bg-cream p-6">
+                <label htmlFor="preferredChapterUnitId" className={labelClass}>
+                  Preferred Subang Chapter <span className="text-maroon">*</span>
+                </label>
+                <p className="mt-2 text-sm leading-6 text-slate-600">
+                  Select the chapter you wish to join. Subang may refer your application to another appropriate chapter when necessary, while preserving your original preference and recording the referral.
+                </p>
+                <select
+                  id="preferredChapterUnitId"
+                  name="preferredChapterUnitId"
+                  required
+                  disabled={chaptersLoading || chapters.length === 0}
+                  className={inputClass + " mt-3"}
+                  defaultValue=""
+                >
+                  <option value="" disabled>
+                    {chaptersLoading ? "Loading available chapters…" : chapters.length ? "Select your preferred chapter" : "No active chapters are currently available"}
+                  </option>
+                  {chapters.map(chapter => (
+                    <option key={chapter.chapter_id} value={chapter.chapter_id}>
+                      {chapter.chapter_name}{chapter.geographic_name ? " · " + chapter.geographic_name : ""}
+                    </option>
+                  ))}
+                </select>
+                {!chaptersLoading && chapters.length === 0 && (
+                  <p className="mt-2 text-sm text-red-700">Membership applications are temporarily unavailable because there are no active chapters to select.</p>
+                )}
+              </div>
 
               <div className="grid gap-6 md:grid-cols-2">
                 <div className="md:col-span-2">
@@ -1047,6 +1188,21 @@ export default function ApplyPage() {
               )}
 
               <div className="mt-8">
+                <div className="mb-6 rounded-sm bg-white p-4 text-ink">
+                  <p className="mb-3 text-sm font-bold">Human verification</p>
+                  {turnstileSiteKey ? (
+                    <>
+                      <div ref={turnstileContainerRef} />
+                      <p className="mt-2 text-xs text-slate-500">
+                        Complete the verification above before submitting your application.
+                      </p>
+                    </>
+                  ) : (
+                    <p className="text-sm text-red-700">
+                      Application verification is being configured. Please check back shortly.
+                    </p>
+                  )}
+                </div>
                 <p className="mb-5 text-sm leading-6 text-white/65">
                   Please review your personal information, declaration, and
                   consent before submitting. Your application will be processed
@@ -1057,15 +1213,17 @@ export default function ApplyPage() {
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
                   <button
                     type="submit"
-                    disabled={submitting}
+                    disabled={submitting || !turnstileToken}
                     aria-busy={submitting}
                     className="inline-flex items-center justify-center gap-2 bg-gold px-7 py-4 font-extrabold text-ink transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {submitting
                       ? "Submitting..."
-                      : "Submit Membership Application"}
+                      : turnstileToken
+                        ? "Submit Membership Application"
+                        : "Complete Human Verification"}
 
-                    {!submitting && <ArrowRight size={18} />}
+                    {!submitting && turnstileToken && <ArrowRight size={18} />}
                   </button>
 
                   <p className="text-sm leading-6 text-white/65">
