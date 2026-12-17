@@ -92,8 +92,8 @@ AS $function$
 BEGIN
   IF OLD.status = 'completed'
      AND NOT OLD.correction_window_open
-     AND (to_jsonb(NEW) - 'correction_window_open')
-         IS DISTINCT FROM (to_jsonb(OLD) - 'correction_window_open')
+     AND (to_jsonb(NEW) - ARRAY['correction_window_open', 'updated_at'])
+         IS DISTINCT FROM (to_jsonb(OLD) - ARRAY['correction_window_open', 'updated_at'])
   THEN
     RAISE EXCEPTION 'This activity is completed and locked. Open its correction window before changing activity details.';
   END IF;
