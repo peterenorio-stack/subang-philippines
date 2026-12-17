@@ -8,6 +8,7 @@ type Activity = {
   id: string; title: string; activity_type: string | null; starts_on: string; ends_on: string;
   venue: string | null; organizing_unit_id: string; organizing_unit_name: string;
   status: "draft" | "published" | "ongoing" | "completed" | "cancelled"; is_historical: boolean;
+  correction_window_open: boolean;
 };
 type Participant = {
   participant_id: string; participant_type: "member" | "applicant" | "non_member";
@@ -42,11 +43,13 @@ export default async function ActivityDetailPage({ params }: { params: Promise<{
     { data: auditRows },
     { data: sessionRows, error: sessionError },
     { data: attendanceRows, error: attendanceError },
+    { data: correctionWindowOpen, error: correctionWindowError },
   ] = await Promise.all([
     supabase.rpc("get_activity_participants", { p_activity_id: id }),
     supabase.rpc("get_activity_audit", { p_activity_id: id, p_limit: 100 }),
     supabase.rpc("get_activity_attendance_sessions", { p_activity_id: id }),
     supabase.rpc("get_activity_attendance", { p_activity_id: id }),
+    supabase.rpc("get_activity_correction_window", { p_activity_id: id }),
   ]);
 
   return (
@@ -57,7 +60,8 @@ export default async function ActivityDetailPage({ params }: { params: Promise<{
         <div className="mt-5"><p className="text-xs font-extrabold uppercase tracking-[.18em] text-[#045B01]">Programs and activities</p><h1 className="mt-2 text-3xl font-extrabold text-[#470112]">Activity management</h1></div>
         {participantError ? <p role="alert" className="mt-7 border border-red-200 bg-red-50 p-5 text-sm text-red-900">Participation records could not be loaded: {participantError.message}</p>
         : sessionError || attendanceError ? <p role="alert" className="mt-7 border border-red-200 bg-red-50 p-5 text-sm text-red-900">Attendance information could not be loaded: {sessionError?.message || attendanceError?.message}</p>
-        : <ActivityManager activity={activity} initialParticipants={(participantRows ?? []) as Participant[]} initialAudit={(auditRows ?? null) as AuditEntry[] | null} initialSessions={(sessionRows ?? []) as Session[]} initialAttendance={(attendanceRows ?? []) as Attendance[]} />}
+        : correctionWindowError ? <p role="alert" className="mt-7 border border-red-200 bg-red-50 p-5 text-sm text-red-900">Correction-window status could not be loaded: {correctionWindowError.message}</p>
+        : <ActivityManager activity={{...activity, correction_window_open: Boolean(correctionWindowOpen)}} initialParticipants={(participantRows ?? []) as Participant[]} initialAudit={(auditRows ?? null) as AuditEntry[] | null} initialSessions={(sessionRows ?? []) as Session[]} initialAttendance={(attendanceRows ?? []) as Attendance[]} />}
       </div>
     </main>
   );
