@@ -172,6 +172,80 @@ BEGIN
 END;
 $function$;
 
+-- Preserve QR as the source when an authorized officer later corrects a QR record.
+CREATE OR REPLACE FUNCTION public.correct_activity_attendance(
+ p_attendance_id uuid,p_attendance_status text,p_attendance_source text,
+ p_checked_in_at timestamptz,p_notes text,p_correction_reason text
+) RETURNS boolean LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+SET search_path TO 'pg_catalog','public'
+AS $function$
+DECLARE v_actor uuid; v_row record; v_checked timestamptz;
+BEGIN
+ v_actor:=public.activity_current_actor_person_id();
+ IF p_correction_reason IS NULL OR btrim(p_correction_reason)=''
+ THEN RAISE EXCEPTION 'A correction reason is required.'; END IF;
+ IF p_attendance_status IS NULL OR p_attendance_status NOT IN('present','absent','excused')
+ THEN RAISE EXCEPTION 'Unsupported attendance status.'; END IF;
+ IF p_attendance_source IS NULL OR p_attendance_source NOT IN('manual','imported','qr')
+ THEN RAISE EXCEPTION 'Unsupported attendance source.'; END IF;
+
+ SELECT ar.*,s.starts_at,s.ends_at,a.organizing_unit_id,a.is_historical,a.status AS activity_status,
+        ap.participation_status
+ INTO v_row
+ FROM public.activity_attendance_records ar
+ JOIN public.activity_attendance_sessions s ON s.id=ar.session_id
+ JOIN public.activities a ON a.id=ar.activity_id
+ JOIN public.activity_participants ap ON ap.id=ar.participant_id
+ WHERE ar.id=p_attendance_id
+ FOR UPDATE OF ar,s,a,ap;
+
+ IF v_row.id IS NULL THEN RAISE EXCEPTION 'Attendance record not found.'; END IF;
+ IF NOT public.is_subang_national_executive_president()
+   AND NOT public.has_permission('attendance.manage',v_row.organizing_unit_id)
+ THEN RAISE EXCEPTION 'You do not have permission to correct attendance.'; END IF;
+ IF v_row.activity_status='cancelled' THEN RAISE EXCEPTION 'Attendance for a cancelled activity cannot be corrected.'; END IF;
+ IF v_row.participation_status<>'verified' THEN RAISE EXCEPTION 'The participant must remain verified.'; END IF;
+ IF p_attendance_source IS DISTINCT FROM v_row.attendance_source
+ THEN RAISE EXCEPTION 'The original attendance source cannot be changed during a correction.'; END IF;
+ IF p_attendance_source='imported' AND NOT v_row.is_historical
+ THEN RAISE EXCEPTION 'Imported attendance is reserved for historical activities.'; END IF;
+
+ IF p_attendance_status='present' THEN
+   IF p_checked_in_at IS NULL THEN
+     RAISE EXCEPTION 'A present attendance correction requires an explicit check-in timestamp.';
+   END IF;
+   v_checked:=p_checked_in_at;
+   IF v_checked<v_row.starts_at OR v_checked>v_row.ends_at
+   THEN RAISE EXCEPTION 'The check-in timestamp must fall within the attendance session.'; END IF;
+ ELSE
+   IF p_checked_in_at IS NOT NULL THEN RAISE EXCEPTION 'Absent or excused records cannot have a check-in timestamp.'; END IF;
+   v_checked:=NULL;
+ END IF;
+
+ INSERT INTO public.activity_record_audit(
+   activity_id,participant_id,attendance_session_id,attendance_record_id,
+   event_type,actor_person_id,event_details
+ ) VALUES (
+   v_row.activity_id,v_row.participant_id,v_row.session_id,v_row.id,
+   'attendance.corrected',v_actor,
+   jsonb_build_object(
+     'reason',btrim(p_correction_reason),
+     'before',jsonb_build_object(
+       'attendance_status',v_row.attendance_status,'attendance_source',v_row.attendance_source,
+       'checked_in_at',v_row.checked_in_at,'notes',v_row.notes),
+     'after',jsonb_build_object(
+       'attendance_status',p_attendance_status,'attendance_source',p_attendance_source,
+       'checked_in_at',v_checked,'notes',NULLIF(btrim(p_notes),''))
+   )
+ );
+ UPDATE public.activity_attendance_records
+ SET attendance_status=p_attendance_status,attendance_source=p_attendance_source,
+     checked_in_at=v_checked,notes=NULLIF(btrim(p_notes),''),updated_at=now()
+ WHERE id=p_attendance_id;
+ RETURN TRUE;
+END;
+$function$;
+
 REVOKE ALL ON FUNCTION public.record_activity_attendance_by_member_qr(uuid, text)
     FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.record_activity_attendance_by_member_qr(uuid, text)
