@@ -164,7 +164,9 @@ ALTER TABLE public.activity_participants ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.activity_participants FROM PUBLIC, anon, authenticated;
 
 COMMENT ON TABLE public.activity_participants IS
-    'Permanent activity participation records for members and non-member volunteers. A non-member record is not a membership or account.';
+    'Permanent activity participation records for members, membership applicants, and non-member volunteers. Applicant records retain their application/person link and do not imply active membership; non-member records are not memberships or accounts.';
+COMMENT ON COLUMN public.activity_participants.application_id IS
+    'Links an applicant participant to the exact membership application/person pair for internship and historical participation traceability.';
 COMMENT ON COLUMN public.activity_participants.non_member_contact IS
     'Optional contact detail supplied for a non-member volunteer only; collect only when operationally necessary.';
 
