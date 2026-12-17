@@ -491,11 +491,10 @@ BEGIN
  IF p_session_name IS NULL OR btrim(p_session_name)='' OR p_starts_at IS NULL
    OR p_ends_at IS NULL OR p_ends_at<=p_starts_at
  THEN RAISE EXCEPTION 'A session name and valid time range are required.'; END IF;
- SELECT organizing_unit_id,starts_on,ends_on,status INTO v_activity
+ SELECT organizing_unit_id,starts_on,ends_on,status,is_historical INTO v_activity
  FROM public.activities WHERE id=p_activity_id FOR UPDATE;
  IF v_activity.organizing_unit_id IS NULL THEN RAISE EXCEPTION 'Activity not found.'; END IF;
- IF v_activity.status='cancelled' OR (v_activity.status='completed' AND NOT EXISTS(
-   SELECT 1 FROM public.activities a WHERE a.id=p_activity_id AND a.is_historical))
+ IF v_activity.status='cancelled' OR (v_activity.status='completed' AND NOT v_activity.is_historical)
  THEN RAISE EXCEPTION 'Attendance sessions may only be added to active activities or completed historical activities.'; END IF;
  IF NOT public.is_subang_national_executive_president()
     AND NOT public.has_permission('events.manage',v_activity.organizing_unit_id)
