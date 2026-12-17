@@ -8,6 +8,7 @@ type Activity = {
   id: string; title: string; activity_type: string | null; starts_on: string; ends_on: string;
   venue: string | null; organizing_unit_id: string; organizing_unit_name: string;
   status: "draft" | "published" | "ongoing" | "completed" | "cancelled"; is_historical: boolean;
+  correction_window_open: boolean;
 };
 type Participant = {
   participant_id: string; participant_type: "member" | "applicant" | "non_member";
@@ -63,9 +64,12 @@ export default function ActivityManager({
   const [busyAction, setBusyAction] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [correctionWindowOpen, setCorrectionWindowOpen] = useState(activity.correction_window_open);
+  const [correctionWindowReason, setCorrectionWindowReason] = useState("");
 
-  const canAddParticipants = activity.status !== "cancelled" && (activity.status !== "completed" || activity.is_historical);
-  const canManageAttendance = activity.status !== "cancelled" && (activity.status !== "completed" || activity.is_historical);
+  const canManageCompletedRecords = activity.status !== "completed" || correctionWindowOpen;
+  const canAddParticipants = activity.status !== "cancelled" && canManageCompletedRecords;
+  const canManageAttendance = activity.status !== "cancelled" && canManageCompletedRecords;
   const verifiedParticipants = participants.filter((p) => p.participation_status === "verified");
 
   async function refreshParticipants() {
@@ -206,6 +210,26 @@ export default function ActivityManager({
     setNotice("Attendance corrected. The previous and updated values and reason were recorded in the audit history.");
     await refreshAttendance(); router.refresh();
   }
+  async function changeCorrectionWindow(open: boolean) {
+    const reason = correctionWindowReason.trim();
+    if (!reason) { setError("A written reason is required."); return; }
+    setBusyAction(true); setError(""); setNotice("");
+    const rpcName = open ? "open_activity_correction_window" : "close_activity_correction_window";
+    const { error: windowError } = await supabase.rpc(rpcName, {
+      p_activity_id: activity.id,
+      p_reason: reason,
+    });
+    setBusyAction(false);
+    if (windowError) { setError(windowError.message); return; }
+    setCorrectionWindowOpen(open);
+    setCorrectionWindowReason("");
+    setShowAddForm(false);
+    setNotice(open
+      ? "Correction window opened. Changes remain subject to the existing verification and audit rules."
+      : "Correction window closed. The completed activity is locked again.");
+    router.refresh();
+  }
+
   async function changeStatus(nextStatus: "published" | "ongoing" | "completed" | "cancelled") {
     const confirmation = nextStatus === "cancelled" ? window.confirm("Cancel this activity? This action will be recorded in the audit history.") : true;
     if (!confirmation) return;
@@ -238,6 +262,28 @@ export default function ActivityManager({
           <div><p className="text-xs font-bold uppercase tracking-wide text-[#241b1d]/45">Participation</p><p className="mt-1 text-sm font-semibold">{participants.length} records · {verifiedCount} verified · {pendingCount} pending</p></div>
         </div>
         {actions.length > 0 && <div className="mt-7 flex flex-wrap gap-3 border-t border-[#470112]/10 pt-5">{actions.map((action) => <button key={action.value} type="button" disabled={busyAction} onClick={() => changeStatus(action.value)} className={action.value === "cancelled" ? "border border-red-200 px-4 py-2.5 text-sm font-bold text-red-800 disabled:opacity-50" : "bg-[#470112] px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50"}>{busyAction ? "Please wait…" : action.label}</button>)}</div>}
+        {activity.status === "completed" && <div className="mt-7 border-t border-[#470112]/10 pt-5">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-sm font-bold text-[#470112]">Correction window</span>
+            <span className={correctionWindowOpen ? "border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-900" : "border border-[#470112]/15 bg-[#faf7f2] px-2.5 py-1 text-xs font-bold text-[#470112]"}>
+              {correctionWindowOpen ? "Open" : "Closed · Read-only"}
+            </span>
+          </div>
+          <p className="mt-2 max-w-3xl text-sm text-[#241b1d]/60">
+            {correctionWindowOpen
+              ? "Authorized corrections and historical additions are temporarily permitted. Each change remains subject to its normal verification and audit requirements."
+              : "This completed activity is protected. Its participants, attendance, and details cannot be changed until an authorized executive opens a correction window."}
+          </p>
+          <div className="mt-4 flex flex-wrap items-end gap-3">
+            <label className="min-w-[260px] flex-1 text-xs font-bold text-[#241b1d]/70">
+              {correctionWindowOpen ? "Reason for closing" : "Reason for opening"}
+              <input value={correctionWindowReason} onChange={(event) => setCorrectionWindowReason(event.target.value)} maxLength={1000} className="mt-1.5 w-full border border-[#470112]/20 bg-white px-3 py-2.5 text-sm font-normal" placeholder="Write the reason for this action" />
+            </label>
+            <button type="button" disabled={busyAction || !correctionWindowReason.trim()} onClick={() => changeCorrectionWindow(!correctionWindowOpen)} className="bg-[#470112] px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">
+              {busyAction ? "Please wait…" : correctionWindowOpen ? "Close correction window" : "Open correction window"}
+            </button>
+          </div>
+        </div>}
       </section>
 
       <section className="border border-[#470112]/10 bg-white">
@@ -259,12 +305,12 @@ export default function ActivityManager({
         {participants.length === 0 ? <p className="p-8 text-center text-sm text-[#241b1d]/55">No participants have been registered for this activity.</p> : <div className="overflow-x-auto"><table className="w-full min-w-[900px] text-left text-sm"><thead className="bg-[#faf7f2] text-[#470112]"><tr>{["Participant","Record type","Role","Verification","Actions"].map((label)=><th key={label} className="px-5 py-3 font-bold">{label}</th>)}</tr></thead><tbody className="divide-y divide-[#470112]/10">{participants.map((p)=><tr key={p.participant_id}>
           <td className="px-5 py-4"><p className="font-bold text-[#470112]">{p.display_name}</p>{p.membership_number && <p className="mt-1 text-xs text-[#241b1d]/50">{p.membership_number}</p>}</td><td className="px-5 py-4 capitalize">{p.participant_type.replace("_"," ")}</td><td className="px-5 py-4">{p.participation_role || "Not specified"}</td><td className="px-5 py-4"><span className="font-semibold">{participantStatusLabels[p.participation_status]}</span>{p.verified_at && <p className="mt-1 text-xs text-[#241b1d]/50">{formatTimestamp(p.verified_at)}</p>}</td>
           <td className="px-5 py-4"><div className="flex min-w-[250px] flex-col gap-2">
-            {p.participation_status === "pending" && <><button type="button" disabled={busyId===p.participant_id} onClick={()=>decideParticipant(p.participant_id,"verified")} className="w-fit bg-[#045B01] px-3 py-2 text-xs font-bold text-white disabled:opacity-50">Verify</button><input value={rejectionReasons[p.participant_id]||""} onChange={(e)=>setRejectionReasons((v)=>({...v,[p.participant_id]:e.target.value}))} placeholder="Reason required to reject" className="border border-[#470112]/15 px-2 py-2 text-xs" /><button type="button" disabled={busyId===p.participant_id} onClick={()=>decideParticipant(p.participant_id,"rejected")} className="w-fit border border-red-200 px-3 py-2 text-xs font-bold text-red-800">Reject</button></>}
-            {p.participation_status === "rejected" && <><input value={reopenReasons[p.participant_id]||""} onChange={(e)=>setReopenReasons((v)=>({...v,[p.participant_id]:e.target.value}))} placeholder="Reason required to reopen" className="border border-[#470112]/15 px-2 py-2 text-xs" /><button type="button" disabled={busyId===p.participant_id} onClick={()=>reopenParticipant(p.participant_id)} className="w-fit border border-[#470112]/20 px-3 py-2 text-xs font-bold text-[#470112]">Reopen for review</button></>}
-            <details className="border-t border-[#470112]/10 pt-2"><summary className="cursor-pointer text-xs font-bold text-[#00619F]">Correct participant details</summary>
+            {canManageCompletedRecords && p.participation_status === "pending" && <><button type="button" disabled={busyId===p.participant_id} onClick={()=>decideParticipant(p.participant_id,"verified")} className="w-fit bg-[#045B01] px-3 py-2 text-xs font-bold text-white disabled:opacity-50">Verify</button><input value={rejectionReasons[p.participant_id]||""} onChange={(e)=>setRejectionReasons((v)=>({...v,[p.participant_id]:e.target.value}))} placeholder="Reason required to reject" className="border border-[#470112]/15 px-2 py-2 text-xs" /><button type="button" disabled={busyId===p.participant_id} onClick={()=>decideParticipant(p.participant_id,"rejected")} className="w-fit border border-red-200 px-3 py-2 text-xs font-bold text-red-800">Reject</button></>}
+            {canManageCompletedRecords && p.participation_status === "rejected" && <><input value={reopenReasons[p.participant_id]||""} onChange={(e)=>setReopenReasons((v)=>({...v,[p.participant_id]:e.target.value}))} placeholder="Reason required to reopen" className="border border-[#470112]/15 px-2 py-2 text-xs" /><button type="button" disabled={busyId===p.participant_id} onClick={()=>reopenParticipant(p.participant_id)} className="w-fit border border-[#470112]/20 px-3 py-2 text-xs font-bold text-[#470112]">Reopen for review</button></>}
+            {canManageCompletedRecords && <details className="border-t border-[#470112]/10 pt-2"><summary className="cursor-pointer text-xs font-bold text-[#00619F]">Correct participant details</summary>
               <label className="mt-2 block text-xs">Participation role<input value={correctedRoles[p.participant_id] ?? p.participation_role ?? ""} onChange={(e)=>setCorrectedRoles((v)=>({...v,[p.participant_id]:e.target.value}))} className="mt-1 w-full border px-2 py-2" /></label>
               <label className="mt-2 block text-xs">Correction reason<input value={correctionReasons[p.participant_id]||""} onChange={(e)=>setCorrectionReasons((v)=>({...v,[p.participant_id]:e.target.value}))} className="mt-1 w-full border px-2 py-2" placeholder="Required for audit history" /></label><button type="button" disabled={busyId===p.participant_id} onClick={()=>correctParticipant(p)} className="mt-2 bg-[#470112] px-3 py-2 text-xs font-bold text-white">Save correction</button>
-            </details>
+            </details>}
           </div></td></tr>)}</tbody></table></div>}
       </section>
 
@@ -278,7 +324,7 @@ export default function ActivityManager({
         </form>}
         {sessions.length===0 ? <p className="p-6 text-sm text-[#241b1d]/55">No attendance sessions have been created.</p> : <div className="space-y-6 p-6">{sessions.map((session)=><div key={session.session_id} className="border border-[#470112]/10">
           <div className="bg-[#faf7f2] p-4"><h3 className="font-bold text-[#470112]">{session.session_name}</h3><p className="mt-1 text-xs text-[#241b1d]/60">{formatTimestamp(session.starts_at)} to {formatTimestamp(session.ends_at)}</p></div>
-          {verifiedParticipants.length===0 ? <p className="p-4 text-sm text-[#241b1d]/55">Verified participants will appear here when available.</p> : <div className="overflow-x-auto"><table className="w-full min-w-[850px] text-left text-sm"><thead><tr className="border-b text-xs text-[#241b1d]/60"><th className="p-3">Verified participant</th><th className="p-3">Attendance</th><th className="p-3">Check-in time (Philippine time)</th><th className="p-3">Notes</th><th className="p-3">Action</th></tr></thead><tbody className="divide-y">{verifiedParticipants.map((p)=>{const existing=attendance.find((a)=>a.session_id===session.session_id&&a.participant_id===p.participant_id);const draft=attendanceDraft(session.session_id,p.participant_id);const key=session.session_id+":"+p.participant_id;return <tr key={p.participant_id}><td className="p-3"><p className="font-semibold">{p.display_name}</p><p className="text-xs text-[#241b1d]/50">{p.membership_number||p.participant_type.replace("_"," ")}</p></td><td className="p-3">{existing ? <span className="font-semibold capitalize">{existing.attendance_status} · {existing.attendance_source}</span> : <select value={draft.status} onChange={(e)=>setAttendanceDrafts((v)=>({...v,[key]:{...draft,status:e.target.value as "present"|"absent"|"excused"}}))} className="border px-2 py-2"><option value="present">Present</option><option value="absent">Absent</option><option value="excused">Excused</option></select>}</td><td className="p-3">{existing ? (existing.checked_in_at ? formatTimestamp(existing.checked_in_at) : "—") : <input type="datetime-local" disabled={draft.status!=="present"} value={draft.checkedAt} onChange={(e)=>setAttendanceDrafts((v)=>({...v,[key]:{...draft,checkedAt:e.target.value}}))} className="border px-2 py-2" />}</td><td className="p-3">{existing ? (existing.notes||"—") : <input value={draft.notes} onChange={(e)=>setAttendanceDrafts((v)=>({...v,[key]:{...draft,notes:e.target.value}}))} className="w-40 border px-2 py-2" placeholder="Optional" />}</td><td className="p-3">{existing ? <details className="min-w-[190px]"><summary className="cursor-pointer text-xs font-bold text-[#00619F]">Correct record</summary>{(() => { const draft = attendanceCorrectionDrafts[existing.attendance_id] ?? { status: existing.attendance_status, checkedAt: toManilaInput(existing.checked_in_at), notes: existing.notes ?? "", reason: "" }; return <div className="mt-2 space-y-2"><select value={draft.status} onChange={(e)=>setAttendanceCorrectionDrafts((v)=>({...v,[existing.attendance_id]:{...draft,status:e.target.value as "present"|"absent"|"excused"}}))} className="w-full border px-2 py-2 text-xs"><option value="present">Present</option><option value="absent">Absent</option><option value="excused">Excused</option></select><input type="datetime-local" disabled={draft.status!=="present"} value={draft.checkedAt} onChange={(e)=>setAttendanceCorrectionDrafts((v)=>({...v,[existing.attendance_id]:{...draft,checkedAt:e.target.value}}))} className="w-full border px-2 py-2 text-xs" /><input value={draft.notes} onChange={(e)=>setAttendanceCorrectionDrafts((v)=>({...v,[existing.attendance_id]:{...draft,notes:e.target.value}}))} className="w-full border px-2 py-2 text-xs" placeholder="Notes (optional)" /><input required value={draft.reason} onChange={(e)=>setAttendanceCorrectionDrafts((v)=>({...v,[existing.attendance_id]:{...draft,reason:e.target.value}}))} className="w-full border px-2 py-2 text-xs" placeholder="Correction reason (required)" /><button type="button" disabled={busyId===existing.attendance_id} onClick={()=>correctAttendanceRecord(existing)} className="bg-[#470112] px-3 py-2 text-xs font-bold text-white">Save correction</button></div>; })()}<p className="mt-1 text-xs text-[#241b1d]/50">Recorded {formatTimestamp(existing.created_at)}</p></details> : <button type="button" disabled={busyId===key} onClick={()=>recordAttendance(session,p)} className="bg-[#045B01] px-3 py-2 text-xs font-bold text-white disabled:opacity-50">{busyId===key ? "Saving…" : "Record"}</button>}</td></tr>;})}</tbody></table></div>}
+          {verifiedParticipants.length===0 ? <p className="p-4 text-sm text-[#241b1d]/55">Verified participants will appear here when available.</p> : <div className="overflow-x-auto"><table className="w-full min-w-[850px] text-left text-sm"><thead><tr className="border-b text-xs text-[#241b1d]/60"><th className="p-3">Verified participant</th><th className="p-3">Attendance</th><th className="p-3">Check-in time (Philippine time)</th><th className="p-3">Notes</th><th className="p-3">Action</th></tr></thead><tbody className="divide-y">{verifiedParticipants.map((p)=>{const existing=attendance.find((a)=>a.session_id===session.session_id&&a.participant_id===p.participant_id);const draft=attendanceDraft(session.session_id,p.participant_id);const key=session.session_id+":"+p.participant_id;return <tr key={p.participant_id}><td className="p-3"><p className="font-semibold">{p.display_name}</p><p className="text-xs text-[#241b1d]/50">{p.membership_number||p.participant_type.replace("_"," ")}</p></td><td className="p-3">{existing ? <span className="font-semibold capitalize">{existing.attendance_status} · {existing.attendance_source}</span> : <select value={draft.status} onChange={(e)=>setAttendanceDrafts((v)=>({...v,[key]:{...draft,status:e.target.value as "present"|"absent"|"excused"}}))} className="border px-2 py-2"><option value="present">Present</option><option value="absent">Absent</option><option value="excused">Excused</option></select>}</td><td className="p-3">{existing ? (existing.checked_in_at ? formatTimestamp(existing.checked_in_at) : "—") : <input type="datetime-local" disabled={draft.status!=="present"} value={draft.checkedAt} onChange={(e)=>setAttendanceDrafts((v)=>({...v,[key]:{...draft,checkedAt:e.target.value}}))} className="border px-2 py-2" />}</td><td className="p-3">{existing ? (existing.notes||"—") : <input value={draft.notes} onChange={(e)=>setAttendanceDrafts((v)=>({...v,[key]:{...draft,notes:e.target.value}}))} className="w-40 border px-2 py-2" placeholder="Optional" />}</td><td className="p-3">{existing ? (canManageCompletedRecords ? <details className="min-w-[190px]"><summary className="cursor-pointer text-xs font-bold text-[#00619F]">Correct record</summary>{(() => { const draft = attendanceCorrectionDrafts[existing.attendance_id] ?? { status: existing.attendance_status, checkedAt: toManilaInput(existing.checked_in_at), notes: existing.notes ?? "", reason: "" }; return <div className="mt-2 space-y-2"><select value={draft.status} onChange={(e)=>setAttendanceCorrectionDrafts((v)=>({...v,[existing.attendance_id]:{...draft,status:e.target.value as "present"|"absent"|"excused"}}))} className="w-full border px-2 py-2 text-xs"><option value="present">Present</option><option value="absent">Absent</option><option value="excused">Excused</option></select><input type="datetime-local" disabled={draft.status!=="present"} value={draft.checkedAt} onChange={(e)=>setAttendanceCorrectionDrafts((v)=>({...v,[existing.attendance_id]:{...draft,checkedAt:e.target.value}}))} className="w-full border px-2 py-2 text-xs" /><input value={draft.notes} onChange={(e)=>setAttendanceCorrectionDrafts((v)=>({...v,[existing.attendance_id]:{...draft,notes:e.target.value}}))} className="w-full border px-2 py-2 text-xs" placeholder="Notes (optional)" /><input required value={draft.reason} onChange={(e)=>setAttendanceCorrectionDrafts((v)=>({...v,[existing.attendance_id]:{...draft,reason:e.target.value}}))} className="w-full border px-2 py-2 text-xs" placeholder="Correction reason (required)" /><button type="button" disabled={busyId===existing.attendance_id} onClick={()=>correctAttendanceRecord(existing)} className="bg-[#470112] px-3 py-2 text-xs font-bold text-white">Save correction</button></div>; })()}<p className="mt-1 text-xs text-[#241b1d]/50">Recorded {formatTimestamp(existing.created_at)}</p></details> : <span className="text-xs text-[#241b1d]/50">Read-only</span>) : (canManageCompletedRecords ? <button type="button" disabled={busyId===key} onClick={()=>recordAttendance(session,p)} className="bg-[#045B01] px-3 py-2 text-xs font-bold text-white disabled:opacity-50">{busyId===key ? "Saving…" : "Record"}</button> : <span className="text-xs text-[#241b1d]/50">Read-only</span>)}</td></tr>;})}</tbody></table></div>}
         </div>)}</div>}
         <div className="border-t border-[#470112]/10 px-6 py-4"><p className="text-xs text-[#241b1d]/55">Attendance entries cannot be duplicated within the same session. Check-in times must fall within the session window. Imported records are reserved for historical activity encoding.</p></div>
       </section>
