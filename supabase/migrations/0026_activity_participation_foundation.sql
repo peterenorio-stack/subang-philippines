@@ -663,8 +663,6 @@ GRANT EXECUTE ON FUNCTION public.get_activities(uuid,text) TO authenticated;
 REVOKE ALL ON FUNCTION public.add_activity_member_participant(uuid,uuid,text) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.add_activity_member_participant(uuid,uuid,text) TO authenticated;
 REVOKE ALL ON FUNCTION public.add_activity_applicant_participant(uuid,uuid,text) FROM PUBLIC,anon,authenticated;
-REVOKE ALL ON FUNCTION public.link_verified_service_hours_to_activity(uuid,uuid,text) FROM PUBLIC,anon,authenticated;
-GRANT EXECUTE ON FUNCTION public.link_verified_service_hours_to_activity(uuid,uuid,text) TO authenticated;
 
 GRANT EXECUTE ON FUNCTION public.add_activity_applicant_participant(uuid,uuid,text) TO authenticated;
 REVOKE ALL ON FUNCTION public.add_activity_non_member_participant(uuid,text,text,text) FROM PUBLIC,anon,authenticated;
@@ -1137,5 +1135,8 @@ REVOKE ALL ON FUNCTION public.get_activity_participants(uuid) FROM PUBLIC,anon,a
 GRANT EXECUTE ON FUNCTION public.get_activity_participants(uuid) TO authenticated;
 REVOKE ALL ON FUNCTION public.get_activity_attendance(uuid) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.get_activity_attendance(uuid) TO authenticated;
+
+REVOKE ALL ON FUNCTION public.link_verified_service_hours_to_activity(uuid,uuid,text) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.link_verified_service_hours_to_activity(uuid,uuid,text) TO authenticated;
 
 COMMIT;
