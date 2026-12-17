@@ -2,7 +2,7 @@
 -- Foundation for the organization-wide activity and permanent participation registry.
 -- Includes members and non-member volunteers without inventing memberships.
 -- Preserves the existing internship service-hour workflow.
--- Prepared for review; do not apply to Supabase without explicit approval.
+-- Reviewed revision; do not apply to Supabase until separately approved.
 
 BEGIN;
 
@@ -362,6 +362,9 @@ BEGIN
     OR p_ends_on<p_starts_on OR p_organizing_unit_id IS NULL THEN
    RAISE EXCEPTION 'A title, valid date range, and organizing unit are required.';
  END IF;
+ IF COALESCE(p_is_historical,FALSE)
+    AND p_ends_on>(now() AT TIME ZONE 'Asia/Manila')::date
+ THEN RAISE EXCEPTION 'A historical activity cannot have an end date in the future.'; END IF;
  IF NOT EXISTS(SELECT 1 FROM public.organizational_units WHERE id=p_organizing_unit_id AND is_active)
  THEN RAISE EXCEPTION 'The organizing unit does not exist or is inactive.'; END IF;
  IF p_responsible_person_id IS NOT NULL AND NOT EXISTS(
@@ -529,7 +532,7 @@ BEGIN
  THEN RAISE EXCEPTION 'You do not have permission to verify participants.'; END IF;
  IF v_row.participation_status<>'pending' THEN RAISE EXCEPTION 'Only pending records can be decided.'; END IF;
  IF v_row.added_by_person_id=v_actor OR
-   (v_row.participant_type='member' AND v_row.person_id=v_actor)
+   (v_row.participant_type IN ('member','applicant') AND v_row.person_id=v_actor)
  THEN RAISE EXCEPTION 'You cannot verify a record you submitted or one belonging to you.'; END IF;
  IF p_decision='verified' THEN
    UPDATE public.activity_participants SET participation_status='verified',
@@ -604,8 +607,8 @@ BEGIN
  THEN RAISE EXCEPTION 'Imported attendance is reserved for historical activities.'; END IF;
  IF p_attendance_status='present' THEN
    v_checked:=COALESCE(p_checked_in_at,now());
-   IF p_attendance_source='manual' AND (v_checked<v_ctx.starts_at OR v_checked>v_ctx.ends_at)
-   THEN RAISE EXCEPTION 'Manual check-in must occur during the attendance session.'; END IF;
+   IF v_checked<v_ctx.starts_at OR v_checked>v_ctx.ends_at
+   THEN RAISE EXCEPTION 'The check-in timestamp must fall within the attendance session.'; END IF;
    IF p_attendance_source='imported' AND p_checked_in_at IS NULL
    THEN RAISE EXCEPTION 'Imported present records require the original check-in timestamp.'; END IF;
  ELSE
@@ -833,8 +836,8 @@ BEGIN
      RAISE EXCEPTION 'A present attendance correction requires an explicit check-in timestamp.';
    END IF;
    v_checked:=p_checked_in_at;
-   IF p_attendance_source='manual' AND (v_checked<v_row.starts_at OR v_checked>v_row.ends_at)
-   THEN RAISE EXCEPTION 'Manual check-in must occur during the attendance session.'; END IF;
+   IF v_checked<v_row.starts_at OR v_checked>v_row.ends_at
+   THEN RAISE EXCEPTION 'The check-in timestamp must fall within the attendance session.'; END IF;
    IF p_attendance_source='imported' AND p_checked_in_at IS NULL
    THEN RAISE EXCEPTION 'Imported present records require the original check-in timestamp.'; END IF;
  ELSE
@@ -922,7 +925,7 @@ BEGIN
  THEN RAISE EXCEPTION 'The responsible person does not exist or is inactive.'; END IF;
 
  SELECT a.id,a.title,a.description,a.activity_type,a.starts_on,a.ends_on,a.venue,
-        a.responsible_person_id,a.organizing_unit_id,a.status
+        a.responsible_person_id,a.organizing_unit_id,a.status,a.is_historical
  INTO v_row FROM public.activities a
  WHERE a.id=p_activity_id FOR UPDATE;
  IF v_row.id IS NULL THEN RAISE EXCEPTION 'Activity not found.'; END IF;
@@ -930,6 +933,9 @@ BEGIN
    AND NOT public.has_permission('events.manage',v_row.organizing_unit_id)
  THEN RAISE EXCEPTION 'You do not have permission to correct this activity.'; END IF;
  IF v_row.status='cancelled' THEN RAISE EXCEPTION 'A cancelled activity cannot be edited.'; END IF;
+ IF v_row.is_historical
+    AND p_ends_on>(now() AT TIME ZONE 'Asia/Manila')::date
+ THEN RAISE EXCEPTION 'A historical activity cannot be corrected to end in the future.'; END IF;
  IF EXISTS(
    SELECT 1 FROM public.activity_attendance_sessions s
    WHERE s.activity_id=p_activity_id
