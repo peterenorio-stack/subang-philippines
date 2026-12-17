@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
@@ -271,7 +272,7 @@ export default function ActivityRegistry({
               {filtered.map((activity) => (
                 <tr key={activity.id} className="hover:bg-[#faf7f2]">
                   <td className="px-5 py-4">
-                    <p className="font-extrabold text-[#470112]">{activity.title}</p>
+                    <Link href={`/admin/activities/${activity.id}`} className="font-extrabold text-[#470112] hover:text-[#00619F] hover:underline">{activity.title}</Link>
                     <p className="mt-1 text-xs text-[#241b1d]/50">
                       {activity.activity_type || "Activity"}
                       {activity.is_historical ? " · Historical record" : ""}
