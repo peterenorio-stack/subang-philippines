@@ -747,7 +747,7 @@ BEGIN
  JOIN public.activities a ON a.id=ar.activity_id
  JOIN public.activity_participants ap ON ap.id=ar.participant_id
  WHERE ar.id=p_attendance_id
- FOR UPDATE OF ar,s,ap;
+ FOR UPDATE OF ar,s,a,ap;
 
  IF v_row.id IS NULL THEN RAISE EXCEPTION 'Attendance record not found.'; END IF;
  IF NOT public.is_subang_national_executive_president()
@@ -759,7 +759,10 @@ BEGIN
  THEN RAISE EXCEPTION 'Imported attendance is reserved for historical activities.'; END IF;
 
  IF p_attendance_status='present' THEN
-   v_checked:=COALESCE(p_checked_in_at,now());
+   IF p_checked_in_at IS NULL THEN
+     RAISE EXCEPTION 'A present attendance correction requires an explicit check-in timestamp.';
+   END IF;
+   v_checked:=p_checked_in_at;
    IF p_attendance_source='manual' AND (v_checked<v_row.starts_at OR v_checked>v_row.ends_at)
    THEN RAISE EXCEPTION 'Manual check-in must occur during the attendance session.'; END IF;
    IF p_attendance_source='imported' AND p_checked_in_at IS NULL
@@ -871,10 +874,10 @@ BEGIN
      'before',jsonb_build_object('title',v_row.title,'description',v_row.description,
        'activity_type',v_row.activity_type,'starts_on',v_row.starts_on,'ends_on',v_row.ends_on,
        'venue',v_row.venue,'responsible_person_id',v_row.responsible_person_id),
-     'after',jsonb_build_object('title',btrim(p_title),'description',p_description,
+     'after',jsonb_build_object('title',btrim(p_title),'description',NULLIF(btrim(p_description),''),
        'activity_type',NULLIF(btrim(p_activity_type),''),'starts_on',p_starts_on,'ends_on',p_ends_on,
        'venue',NULLIF(btrim(p_venue),''),'responsible_person_id',p_responsible_person_id)));
- UPDATE public.activities SET title=btrim(p_title),description=p_description,
+ UPDATE public.activities SET title=btrim(p_title),description=NULLIF(btrim(p_description),''),
    activity_type=NULLIF(btrim(p_activity_type),''),starts_on=p_starts_on,ends_on=p_ends_on,
    venue=NULLIF(btrim(p_venue),''),responsible_person_id=p_responsible_person_id,updated_at=now()
  WHERE id=p_activity_id;
