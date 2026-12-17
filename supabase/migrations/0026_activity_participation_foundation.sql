@@ -148,7 +148,9 @@ COMMENT ON COLUMN public.activity_participants.non_member_contact IS
 -- ---------------------------------------------------------------------------
 -- 3. Attendance sessions and session attendance
 --    Composite foreign keys ensure a participant cannot be marked against a
---    session belonging to a different activity.
+--    session belonging to a different activity. QR check-in is deliberately
+--    excluded until a dedicated function validates the member token and
+--    session before writing an attendance record.
 -- ---------------------------------------------------------------------------
 
 CREATE TABLE public.activity_attendance_sessions (
@@ -180,7 +182,7 @@ CREATE TABLE public.activity_attendance_records (
     attendance_status text NOT NULL
         CHECK (attendance_status IN ('present', 'absent', 'excused')),
     attendance_source text NOT NULL DEFAULT 'manual'
-        CHECK (attendance_source IN ('manual', 'qr', 'imported')),
+        CHECK (attendance_source IN ('manual', 'imported')),
     checked_in_at timestamptz,
     recorded_by_person_id uuid NOT NULL
         REFERENCES public.people(id) ON DELETE RESTRICT,
@@ -195,6 +197,11 @@ CREATE TABLE public.activity_attendance_records (
         FOREIGN KEY (participant_id, activity_id)
         REFERENCES public.activity_participants(id, activity_id)
         ON DELETE RESTRICT,
+    CONSTRAINT activity_attendance_records_checkin_time_check CHECK (
+        (attendance_status = 'present' AND checked_in_at IS NOT NULL)
+        OR
+        (attendance_status IN ('absent', 'excused') AND checked_in_at IS NULL)
+    ),
     CONSTRAINT activity_attendance_records_one_per_session
         UNIQUE (session_id, participant_id),
     CONSTRAINT activity_attendance_records_id_activity_unique
