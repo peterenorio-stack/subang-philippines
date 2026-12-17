@@ -575,7 +575,7 @@ BEGIN
  IF v_activity.status='cancelled' OR (v_activity.status='completed' AND NOT v_activity.is_historical)
  THEN RAISE EXCEPTION 'Attendance sessions may only be added to active activities or completed historical activities.'; END IF;
  IF NOT public.is_subang_national_executive_president()
-    AND NOT public.has_permission('events.manage',v_activity.organizing_unit_id)
+    AND NOT public.has_permission('attendance.manage',v_activity.organizing_unit_id)
  THEN RAISE EXCEPTION 'You do not have permission to create attendance sessions.'; END IF;
  IF (p_starts_at AT TIME ZONE 'Asia/Manila')::date<v_activity.starts_on
    OR (p_ends_at AT TIME ZONE 'Asia/Manila')::date>v_activity.ends_on
