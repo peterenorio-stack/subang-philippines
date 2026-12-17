@@ -589,4 +589,104 @@ GRANT EXECUTE ON FUNCTION public.get_activity_audit(uuid,integer) TO authenticat
 COMMENT ON FUNCTION public.record_activity_attendance(uuid,uuid,text,text,timestamptz,text) IS
  'Records one attendance entry per verified participant/session. Imported entries are restricted to historical activities; QR check-in is not enabled.';
 
+
+CREATE OR REPLACE FUNCTION public.set_activity_status(p_activity_id uuid,p_new_status text)
+RETURNS boolean LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+SET search_path TO 'pg_catalog','public'
+AS $function$
+DECLARE v_actor uuid; v_activity record; v_allowed boolean:=false;
+BEGIN
+ v_actor:=public.activity_current_actor_person_id();
+ IF p_new_status NOT IN('published','ongoing','completed','cancelled')
+ THEN RAISE EXCEPTION 'Unsupported activity status transition.'; END IF;
+ SELECT id,status,is_historical,organizing_unit_id INTO v_activity
+ FROM public.activities WHERE id=p_activity_id FOR UPDATE;
+ IF v_activity.id IS NULL THEN RAISE EXCEPTION 'Activity not found.'; END IF;
+ IF NOT public.is_subang_national_executive_president()
+    AND NOT public.has_permission('events.manage',v_activity.organizing_unit_id)
+ THEN RAISE EXCEPTION 'You do not have permission to change this activity.'; END IF;
+ v_allowed:=CASE v_activity.status
+   WHEN 'draft' THEN p_new_status IN('published','cancelled') OR (v_activity.is_historical AND p_new_status='completed')
+   WHEN 'published' THEN p_new_status IN('ongoing','completed','cancelled')
+   WHEN 'ongoing' THEN p_new_status IN('completed','cancelled')
+   ELSE false END;
+ IF NOT v_allowed THEN RAISE EXCEPTION 'This activity status transition is not permitted.'; END IF;
+ UPDATE public.activities SET status=p_new_status,updated_at=now() WHERE id=p_activity_id;
+ INSERT INTO public.activity_record_audit(activity_id,event_type,actor_person_id,event_details)
+ VALUES(p_activity_id,'activity.status_changed',v_actor,
+   jsonb_build_object('previous_status',v_activity.status,'new_status',p_new_status));
+ RETURN TRUE;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.get_activity_participants(p_activity_id uuid)
+RETURNS TABLE(
+ participant_id uuid,participant_type text,display_name text,membership_number text,
+ participation_role text,participation_status text,added_by_person_id uuid,
+ verified_by_person_id uuid,verified_at timestamptz,created_at timestamptz
+) LANGUAGE plpgsql STABLE SECURITY DEFINER
+SET search_path TO 'pg_catalog','public'
+AS $function$
+DECLARE v_actor uuid; v_unit uuid;
+BEGIN
+ v_actor:=public.activity_current_actor_person_id();
+ SELECT organizing_unit_id INTO v_unit FROM public.activities WHERE id=p_activity_id;
+ IF v_unit IS NULL THEN RAISE EXCEPTION 'Activity not found.'; END IF;
+ IF NOT public.is_subang_national_executive_president()
+   AND NOT public.has_permission('events.view',v_unit)
+   AND NOT public.has_permission('events.manage',v_unit)
+ THEN RAISE EXCEPTION 'You do not have permission to view participants for this activity.'; END IF;
+ RETURN QUERY
+ SELECT ap.id,ap.participant_type,
+   CASE WHEN ap.participant_type='member' THEN COALESCE(NULLIF(pe.preferred_name,''),pe.full_name)
+        ELSE ap.non_member_full_name END,
+   m.membership_number,ap.participation_role,ap.participation_status,
+   ap.added_by_person_id,ap.verified_by_person_id,ap.verified_at,ap.created_at
+ FROM public.activity_participants ap
+ LEFT JOIN public.people pe ON pe.id=ap.person_id
+ LEFT JOIN public.memberships m ON m.id=ap.membership_id
+ WHERE ap.activity_id=p_activity_id
+ ORDER BY display_name,ap.created_at;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.get_activity_attendance(p_activity_id uuid)
+RETURNS TABLE(
+ attendance_id uuid,session_id uuid,session_name text,participant_id uuid,
+ participant_name text,attendance_status text,attendance_source text,
+ checked_in_at timestamptz,recorded_by_person_id uuid,notes text,created_at timestamptz
+) LANGUAGE plpgsql STABLE SECURITY DEFINER
+SET search_path TO 'pg_catalog','public'
+AS $function$
+DECLARE v_actor uuid; v_unit uuid;
+BEGIN
+ v_actor:=public.activity_current_actor_person_id();
+ SELECT organizing_unit_id INTO v_unit FROM public.activities WHERE id=p_activity_id;
+ IF v_unit IS NULL THEN RAISE EXCEPTION 'Activity not found.'; END IF;
+ IF NOT public.is_subang_national_executive_president()
+   AND NOT public.has_permission('attendance.view',v_unit)
+   AND NOT public.has_permission('attendance.manage',v_unit)
+ THEN RAISE EXCEPTION 'You do not have permission to view attendance for this activity.'; END IF;
+ RETURN QUERY
+ SELECT ar.id,ar.session_id,s.session_name,ap.id,
+   CASE WHEN ap.participant_type='member' THEN COALESCE(NULLIF(pe.preferred_name,''),pe.full_name)
+        ELSE ap.non_member_full_name END,
+   ar.attendance_status,ar.attendance_source,ar.checked_in_at,
+   ar.recorded_by_person_id,ar.notes,ar.created_at
+ FROM public.activity_attendance_records ar
+ JOIN public.activity_attendance_sessions s ON s.id=ar.session_id
+ JOIN public.activity_participants ap ON ap.id=ar.participant_id
+ LEFT JOIN public.people pe ON pe.id=ap.person_id
+ WHERE ar.activity_id=p_activity_id
+ ORDER BY s.starts_at,participant_name;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.set_activity_status(uuid,text) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.set_activity_status(uuid,text) TO authenticated;
+REVOKE ALL ON FUNCTION public.get_activity_participants(uuid) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.get_activity_participants(uuid) TO authenticated;
+REVOKE ALL ON FUNCTION public.get_activity_attendance(uuid) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.get_activity_attendance(uuid) TO authenticated;
+
 COMMIT;
