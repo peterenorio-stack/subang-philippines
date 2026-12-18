@@ -30,12 +30,14 @@ export default async function ActivityQrAttendancePage({
   const [
     { data: activityRows, error: activityError },
     { data: sessionRows, error: sessionError },
+    { data: attendanceRows, error: attendanceError },
   ] = await Promise.all([
     supabase.rpc("get_activities", { p_organizing_unit_id: null, p_status: null }),
     supabase.rpc("get_activity_attendance_sessions", { p_activity_id: id }),
+    supabase.rpc("get_activity_attendance", { p_activity_id: id }),
   ]);
 
-  if (activityError || sessionError) {
+  if (activityError || sessionError || attendanceError) {
     return (
       <main className="min-h-screen bg-[#faf7f2]">
         <header className="border-b border-[#470112]/10 bg-white">
@@ -46,7 +48,7 @@ export default async function ActivityQrAttendancePage({
         </header>
         <div className="mx-auto max-w-4xl px-5 py-10">
           <p role="alert" className="border border-red-200 bg-red-50 p-5 text-sm text-red-900">
-            QR attendance scanner could not be loaded: {activityError?.message || sessionError?.message}
+            QR attendance scanner could not be loaded: {activityError?.message || sessionError?.message || attendanceError?.message}
           </p>
         </div>
       </main>
@@ -92,6 +94,7 @@ export default async function ActivityQrAttendancePage({
           sessionName={session.session_name}
           startsAt={session.starts_at}
           endsAt={session.ends_at}
+          initialAttendance={((attendanceRows ?? []) as Array<{ session_id: string; attendance_status: "present" | "absent" | "excused"; attendance_source: "manual" | "imported" | "qr"; checked_in_at: string | null }>).filter((row) => row.session_id === session.session_id)}
         />
       </div>
     </main>
