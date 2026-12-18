@@ -80,6 +80,7 @@ export default function MemberQrAttendanceScanner({
   initialAttendance: AttendanceRow[];
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const recentlyScannedTokenRef = useRef<{ token: string; until: number } | null>(null);
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraSupported, setCameraSupported] = useState<boolean | null>(null);
   const [manualValue, setManualValue] = useState("");
@@ -176,8 +177,14 @@ export default function MemberQrAttendanceScanner({
                 const token = extractMemberToken(value);
                 setCameraActive(false);
                 if (token) {
-                  setResumeCameraAfterResult(true);
-                  void submitToken(token, "camera");
+                  const recent = recentlyScannedTokenRef.current;
+                  if (recent?.token === token && recent.until > Date.now()) {
+                    // Ignore the same QR while the previous result is still being cleared.
+                  } else {
+                    recentlyScannedTokenRef.current = { token, until: Date.now() + 8000 };
+                    setResumeCameraAfterResult(true);
+                    void submitToken(token, "camera");
+                  }
                 } else {
                   setError("This QR code is not a Subang membership QR code. Please scan the member's Digital ID.");
                   setResumeCameraAfterResult(false);
