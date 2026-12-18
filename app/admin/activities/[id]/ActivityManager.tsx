@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
+import ActivityReports from "./ActivityReports";
 
 type Activity = {
   id: string; title: string; activity_type: string | null; starts_on: string; ends_on: string;
@@ -286,6 +287,8 @@ export default function ActivityManager({
           </div>
         </div>}
       </section>
+
+      <ActivityReports activity={activity} participants={participants} sessions={sessions} attendance={attendance} />
 
       <section className="border border-[#470112]/10 bg-white">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#470112]/10 p-6"><div><h2 className="text-xl font-extrabold text-[#470112]">Participation registry</h2><p className="mt-1 text-sm text-[#241b1d]/55">Members, membership applicants, and non-member participants are recorded separately.</p></div>{canAddParticipants && <button type="button" onClick={() => { setShowAddForm((value) => !value); setError(""); }} className="bg-[#470112] px-4 py-2.5 text-sm font-bold text-white">{showAddForm ? "Close form" : "+ Add participant"}</button>}</div>
