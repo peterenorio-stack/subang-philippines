@@ -39,7 +39,9 @@ export default function ActivityReports({ activity, participants, sessions, atte
   const excused = inScopeAttendance.filter((a) => a.attendance_status === "excused").length;
   const expected = verified.length * sessions.length;
   const notRecorded = Math.max(0, expected - inScopeAttendance.length);
-  const rate = expected ? Math.round((present / expected) * 100) : 0;
+  const assessed = present + absent;
+  const rate = assessed ? Math.round((present / assessed) * 100) : 0;
+  const completionRate = expected ? Math.round((inScopeAttendance.length / expected) * 100) : 0;
   const rows = verified.flatMap((participant) => sessions.map((session) => {
     const record = inScopeAttendance.find((a) => a.session_id === session.session_id && a.participant_id === participant.participant_id);
     return [
@@ -54,13 +56,17 @@ export default function ActivityReports({ activity, participants, sessions, atte
   const exceptionRows = exceptions.map((record) => {
     const participant = participants.find((p) => p.participant_id === record.participant_id);
     const session = sessions.find((s) => s.session_id === record.session_id);
+    const reasons = [
+      !verifiedIds.has(record.participant_id) ? "participant is not currently verified" : "",
+      !sessionIds.has(record.session_id) ? "session is unavailable" : "",
+    ].filter(Boolean);
     return [
       activity.title, activity.organizing_unit_name, activity.starts_on, activity.ends_on, activity.venue ?? "",
       record.session_name || session?.session_name || "Unknown session", record.participant_name,
       participant?.membership_number ?? "", participant?.participant_type ?? "",
       participant?.participation_role ?? "", record.attendance_status, record.attendance_source,
       record.checked_in_at ? timestamp(record.checked_in_at) : "", record.notes ?? "",
-      "Outside expected scope: participant is not currently verified or session is unavailable",
+      "Outside expected scope: " + reasons.join("; "),
     ];
   });
   const headers = ["Activity","Organizing unit","Start date","End date","Venue","Session","Participant","Membership number","Participant type","Participation role","Attendance status","Attendance source","Check-in time (Philippine time)","Notes","Report validation"];
@@ -81,7 +87,10 @@ export default function ActivityReports({ activity, participants, sessions, atte
       <div className="border-b border-[#470112]/10 px-6 py-4">
         <div className="flex items-center justify-between gap-3 text-sm"><span className="font-semibold text-[#241b1d]/70">Attendance rate</span><span className="font-extrabold text-[#470112]">{rate}%</span></div>
         <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#470112]/10"><div className="h-full rounded-full bg-[#045B01]" style={{ width: rate + "%" }} /></div>
-        <p className="mt-2 text-xs text-[#241b1d]/50">Present records divided by all expected verified participant-session slots. Unrecorded slots are not automatically classified as absent.</p>
+        <p className="mt-2 text-xs text-[#241b1d]/50">Attendance rate is present divided by recorded present and absent entries. Excused and unrecorded slots are excluded from this rate.</p>
+        <div className="mt-5 flex items-center justify-between gap-3 text-sm"><span className="font-semibold text-[#241b1d]/70">Record completion</span><span className="font-extrabold text-[#470112]">{completionRate}%</span></div>
+        <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#470112]/10"><div className="h-full rounded-full bg-[#00619F]" style={{ width: completionRate + "%" }} /></div>
+        <p className="mt-2 text-xs text-[#241b1d]/50">Recorded entries divided by all expected verified participant-session slots. Excused entries count as recorded; missing entries remain unrecorded, not absent.</p>
       </div>
       {exceptions.length > 0 && <div className="border-b border-amber-300 bg-amber-50 px-6 py-4 text-sm text-amber-950"><p className="font-bold">Review required: {exceptions.length} attendance record(s) fall outside the current verified participant and session list.</p><p className="mt-1">These records are excluded from the attendance totals and rate, but retained in the CSV export with an exception note. Review the participant's current verification and the session record before making any correction.</p></div>}
       <div className="p-6">
