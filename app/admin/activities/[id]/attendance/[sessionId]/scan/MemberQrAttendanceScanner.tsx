@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 
@@ -13,6 +13,13 @@ type ScanResult = {
   member_name: string;
   membership_number: string;
   chapter_name: string;
+};
+
+type AttendanceRow = {
+  session_id: string;
+  attendance_status: "present" | "absent" | "excused";
+  attendance_source: "manual" | "imported" | "qr";
+  checked_in_at: string | null;
 };
 
 type DetectedCode = { rawValue: string };
@@ -32,6 +39,29 @@ function extractMemberToken(value: string): string | null {
   }
 }
 
+function attendanceErrorMessage(error: { message?: string; code?: string }): { message: string; duplicate: boolean } {
+  const raw = error.message || "";
+  if (error.code === "23505" || /already.*(record|check|mark)|duplicate|unique constraint/i.test(raw)) {
+    return {
+      message: "Attendance is already recorded for this member in this session. The existing record was kept unchanged.",
+      duplicate: true,
+    };
+  }
+  if (/outside.*session|session.*(not open|ended|window)|check.?in.*window/i.test(raw)) {
+    return { message: "This attendance session is not currently open for QR check-in.", duplicate: false };
+  }
+  if (/invalid.*(token|qr)|token.*(invalid|expired|not found)/i.test(raw)) {
+    return { message: "This Digital ID QR is invalid or no longer active. Ask the member to open their current Digital ID.", duplicate: false };
+  }
+  if (/permission|not authorized|not permitted/i.test(raw)) {
+    return { message: "Your account is not authorized to record attendance for this activity.", duplicate: false };
+  }
+  if (/membership.*(inactive|not active)|member.*(inactive|not active)/i.test(raw)) {
+    return { message: "This membership is not currently active, so attendance could not be recorded.", duplicate: false };
+  }
+  return { message: raw || "QR attendance could not be recorded. Please try again or use the manual attendance process.", duplicate: false };
+}
+
 export default function MemberQrAttendanceScanner({
   activityId,
   activityTitle,
@@ -39,6 +69,7 @@ export default function MemberQrAttendanceScanner({
   sessionName,
   startsAt,
   endsAt,
+  initialAttendance,
 }: {
   activityId: string;
   activityTitle: string;
@@ -46,6 +77,7 @@ export default function MemberQrAttendanceScanner({
   sessionName: string;
   startsAt: string;
   endsAt: string;
+  initialAttendance: AttendanceRow[];
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [cameraActive, setCameraActive] = useState(false);
@@ -54,7 +86,30 @@ export default function MemberQrAttendanceScanner({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [summaryError, setSummaryError] = useState("");
   const [lastResult, setLastResult] = useState<ScanResult | null>(null);
+  const [resumeCameraAfterResult, setResumeCameraAfterResult] = useState(false);
+  const [attendanceRows, setAttendanceRows] = useState<AttendanceRow[]>(initialAttendance);
+
+  const summary = useMemo(() => ({
+    total: attendanceRows.length,
+    present: attendanceRows.filter((row) => row.attendance_status === "present").length,
+    qr: attendanceRows.filter((row) => row.attendance_source === "qr").length,
+  }), [attendanceRows]);
+
+  async function refreshAttendance() {
+    const supabase = createClient();
+    const { data, error: refreshError } = await supabase.rpc("get_activity_attendance", {
+      p_activity_id: activityId,
+    });
+    if (refreshError) {
+      setSummaryError("Attendance summary could not be refreshed. The recorded check-in remains saved.");
+      return;
+    }
+    const rows = (data ?? []) as AttendanceRow[];
+    setAttendanceRows(rows.filter((row) => row.session_id === sessionId));
+    setSummaryError("");
+  }
 
   useEffect(() => {
     const available = typeof window !== "undefined"
@@ -62,6 +117,25 @@ export default function MemberQrAttendanceScanner({
       && !!navigator.mediaDevices?.getUserMedia;
     setCameraSupported(available);
   }, []);
+
+  useEffect(() => {
+    void refreshAttendance();
+    const interval = window.setInterval(() => { void refreshAttendance(); }, 15000);
+    return () => window.clearInterval(interval);
+    // The activity and session remain fixed for this scanner page.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activityId, sessionId]);
+
+  useEffect(() => {
+    if (!lastResult) return;
+    const timer = window.setTimeout(() => {
+      setLastResult(null);
+      setNotice("");
+      if (resumeCameraAfterResult) setCameraActive(true);
+      setResumeCameraAfterResult(false);
+    }, 4000);
+    return () => window.clearTimeout(timer);
+  }, [lastResult, resumeCameraAfterResult]);
 
   useEffect(() => {
     if (!cameraActive) return;
@@ -100,17 +174,18 @@ export default function MemberQrAttendanceScanner({
               const value = codes[0]?.rawValue;
               if (value) {
                 const token = extractMemberToken(value);
-                if (token) {
-                  setCameraActive(false);
-                  void submitToken(token);
-                  return;
-                }
                 setCameraActive(false);
-                setError("This QR code is not a Subang membership QR code. Please scan the member's Digital ID.");
+                if (token) {
+                  setResumeCameraAfterResult(true);
+                  void submitToken(token, "camera");
+                } else {
+                  setError("This QR code is not a Subang membership QR code. Please scan the member's Digital ID.");
+                  setResumeCameraAfterResult(false);
+                }
                 return;
               }
             } catch {
-              // Continue scanning; transient camera-frame decode errors are normal.
+              // Transient camera-frame decode errors are normal; keep scanning.
             } finally {
               detecting = false;
             }
@@ -135,7 +210,7 @@ export default function MemberQrAttendanceScanner({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cameraActive]);
 
-  async function submitToken(value: string) {
+  async function submitToken(value: string, source: "camera" | "manual" = "manual") {
     const token = extractMemberToken(value);
     if (!token) {
       setError("Enter a valid Subang Digital ID QR URL or QR token.");
@@ -152,16 +227,44 @@ export default function MemberQrAttendanceScanner({
         p_session_id: sessionId,
         p_member_token: token,
       });
-      if (rpcError) throw rpcError;
-      setLastResult(data as ScanResult);
+      if (rpcError) {
+        const friendly = attendanceErrorMessage(rpcError);
+        setError(friendly.message);
+        setResumeCameraAfterResult(false);
+        if (friendly.duplicate && source === "camera") {
+          window.setTimeout(() => {
+            setError("");
+            setCameraActive(true);
+          }, 2500);
+        }
+        return;
+      }
+      const result = data as ScanResult;
+      if (!result?.success || !result.attendance_id) {
+        setError("The scanner did not receive a confirmed attendance record. Please check the activity attendance list before trying again.");
+        setResumeCameraAfterResult(false);
+        return;
+      }
+      setLastResult(result);
       setNotice("Attendance successfully recorded.");
       setManualValue("");
+      await refreshAttendance();
     } catch (caught) {
       const message = caught instanceof Error ? caught.message : "QR attendance could not be recorded.";
       setError(message);
+      setResumeCameraAfterResult(false);
     } finally {
       setBusy(false);
     }
+  }
+
+  function resetForNextMember() {
+    setLastResult(null);
+    setNotice("");
+    setError("");
+    setResumeCameraAfterResult(false);
+    setManualValue("");
+    if (cameraSupported) setCameraActive(true);
   }
 
   return (
@@ -176,6 +279,15 @@ export default function MemberQrAttendanceScanner({
           {new Date(endsAt).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Manila" })}
           {" · Philippine time"}
         </p>
+
+        <div className="mt-6 grid grid-cols-3 gap-3" aria-live="polite">
+          <div className="border border-[#470112]/10 bg-[#faf7f2] p-3"><p className="text-xs text-[#241b1d]/55">Total records</p><p className="mt-1 text-2xl font-extrabold text-[#470112]">{summary.total}</p></div>
+          <div className="border border-[#470112]/10 bg-[#faf7f2] p-3"><p className="text-xs text-[#241b1d]/55">Present</p><p className="mt-1 text-2xl font-extrabold text-[#045B01]">{summary.present}</p></div>
+          <div className="border border-[#470112]/10 bg-[#faf7f2] p-3"><p className="text-xs text-[#241b1d]/55">QR check-ins</p><p className="mt-1 text-2xl font-extrabold text-[#00619F]">{summary.qr}</p></div>
+        </div>
+        {summaryError && <p role="status" className="mt-3 text-xs text-amber-800">{summaryError}</p>}
+        <p className="mt-2 text-xs text-[#241b1d]/45">Attendance summary refreshes automatically every 15 seconds.</p>
+
         <div className="mt-5 border-l-4 border-[#B28A3B] bg-[#FBF7ED] p-4 text-sm leading-6 text-[#470112]">
           Before scanning, check that the person presenting the Digital ID matches the name printed on it. A QR credential can be copied or shared and does not independently prove the holder's identity.
         </div>
@@ -190,8 +302,9 @@ export default function MemberQrAttendanceScanner({
             <p className="mt-3 text-xs text-green-900">
               Present · QR · {new Date(lastResult.checked_in_at).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Manila" })}
             </p>
-            <button type="button" onClick={() => { setLastResult(null); setNotice(""); setError(""); }} className="mt-4 border border-green-800/30 px-4 py-2 text-sm font-bold text-green-900">
-              Ready for next member
+            {resumeCameraAfterResult && <p className="mt-3 text-xs text-green-800">The camera will be ready for the next member automatically in a few seconds.</p>}
+            <button type="button" onClick={resetForNextMember} className="mt-4 border border-green-800/30 px-4 py-2 text-sm font-bold text-green-900">
+              Scan next member
             </button>
           </div>
         )}
@@ -212,7 +325,7 @@ export default function MemberQrAttendanceScanner({
               )}
               {cameraSupported === false && <p className="text-sm text-[#241b1d]/65">Camera scanning is unavailable in this browser. You can still use the manual QR value field below.</p>}
             </div>
-            <form onSubmit={(event) => { event.preventDefault(); void submitToken(manualValue); }} className="mt-7 border-t border-[#470112]/10 pt-6">
+            <form onSubmit={(event) => { event.preventDefault(); void submitToken(manualValue, "manual"); }} className="mt-7 border-t border-[#470112]/10 pt-6">
               <label className="block text-sm font-bold text-[#470112]">
                 Manual QR value
                 <input value={manualValue} onChange={(event) => setManualValue(event.target.value)} placeholder="Paste the Digital ID QR URL or token" className="mt-2 w-full border border-[#470112]/20 px-3 py-3 text-sm font-normal" autoComplete="off" />
@@ -224,7 +337,7 @@ export default function MemberQrAttendanceScanner({
           </>
         )}
       </section>
-      <Link href={`/admin/activities/${activityId}`} className="inline-block text-sm font-bold text-[#00619F] hover:underline">← Back to activity record</Link>
+      <Link href={`/admin/activities/${activityId}`} className="inline-block text-sm font-bold text-[#00619F] hover:underline">← Back to activity record and audit history</Link>
     </div>
   );
 }
