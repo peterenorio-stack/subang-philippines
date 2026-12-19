@@ -22,7 +22,7 @@ export default async function MembershipManagementPage() {
         <p className="text-xs font-extrabold uppercase tracking-[.18em] text-[#045B01]">People and membership</p>
         <div className="mt-3">
           <h1 className="text-4xl font-extrabold tracking-tight text-[#470112]">Membership management</h1>
-          <p className="mt-3 max-w-3xl text-sm leading-6 text-[#241b1d]/65">Review the national application register, inspect applicant dossiers, and follow the recorded membership journey. This initial screen is read-only; decisions and workflow changes remain protected by database authorization.</p>
+          <p className="mt-3 max-w-3xl text-sm leading-6 text-[#241b1d]/65">Review member activation requests, issue email-bound invitations, and inspect the national application register. Sensitive actions remain protected by database authorization and audit records.</p>
         </div>
         <MemberActivationRequests />
         <MembershipInbox />
