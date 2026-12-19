@@ -4,6 +4,8 @@
 
 BEGIN;
 
+CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;
+
 CREATE TABLE public.member_account_activation_invitations (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     membership_id uuid NOT NULL REFERENCES public.memberships(id) ON DELETE RESTRICT,
@@ -161,7 +163,7 @@ BEGIN
     VALUES (
         v_membership_id,
         v_recipient_email,
-        encode(extensions.digest(convert_to(v_token, 'UTF8'), 'sha256'), 'hex'),
+        encode(digest(convert_to(v_token, 'UTF8'), 'sha256'), 'hex'),
         v_actor_person_id,
         now() + make_interval(hours => p_expires_in_hours)
     )
@@ -334,7 +336,7 @@ BEGIN
 
     SELECT * INTO v_invitation
       FROM public.member_account_activation_invitations
-     WHERE token_hash = encode(extensions.digest(convert_to(p_token, 'UTF8'), 'sha256'), 'hex')
+     WHERE token_hash = encode(digest(convert_to(p_token, 'UTF8'), 'sha256'), 'hex')
      FOR UPDATE;
 
     IF NOT FOUND OR v_invitation.status <> 'pending' THEN
