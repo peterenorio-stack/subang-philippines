@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import AdminNavigation from "@/app/admin/AdminNavigation";
-import MemberProfileUpdateQueue from "./MemberProfileUpdateQueue";
+import MemberProfileUpdateQueue from "../MemberProfileUpdateQueue";
 
 export default async function MemberProfileUpdatesPage() {
   const supabase = await createClient();
