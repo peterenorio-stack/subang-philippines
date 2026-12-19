@@ -138,10 +138,22 @@ BEGIN
         RAISE EXCEPTION 'A member activation request is already pending for this membership. Review or decline that request before issuing an invitation.';
     END IF;
 
-    UPDATE public.member_account_activation_invitations
-       SET status = CASE WHEN expires_at <= now() THEN 'expired' ELSE 'revoked' END
-     WHERE membership_id = v_membership_id
-       AND status = 'pending';
+    WITH invalidated AS (
+        UPDATE public.member_account_activation_invitations
+           SET status = CASE WHEN expires_at <= now() THEN 'expired' ELSE 'revoked' END
+         WHERE membership_id = v_membership_id
+           AND status = 'pending'
+        RETURNING id, membership_id, status
+    )
+    INSERT INTO public.audit_logs (actor_user_id, action, target_type, target_id, details)
+    SELECT auth.uid(),
+           'membership.account_activation_invitation_invalidated',
+           'member_account_activation_invitation',
+           invalidated.id,
+           jsonb_build_object('membership_id', invalidated.membership_id,
+                              'new_status', invalidated.status,
+                              'reason', 'A replacement invitation was issued.')
+      FROM invalidated;
 
     INSERT INTO public.member_account_activation_invitations (
         membership_id, recipient_email, token_hash, created_by_person_id, expires_at
@@ -331,6 +343,10 @@ BEGIN
 
     IF v_invitation.expires_at <= now() THEN
         UPDATE public.member_account_activation_invitations SET status = 'expired' WHERE id = v_invitation.id;
+        INSERT INTO public.audit_logs (actor_user_id, action, target_type, target_id, details)
+        VALUES (v_user_id, 'membership.account_activation_invitation_expired',
+                'member_account_activation_invitation', v_invitation.id,
+                jsonb_build_object('membership_id', v_invitation.membership_id));
         RETURN jsonb_build_object('status', 'expired');
     END IF;
 
