@@ -291,6 +291,13 @@ BEGIN
     VALUES (v_membership_id)
     ON CONFLICT (membership_id) DO NOTHING;
 
+    PERFORM 1
+    FROM public.people pe
+    JOIN public.memberships m ON m.person_id = pe.id
+    JOIN public.member_profile_details d ON d.membership_id = m.id
+    WHERE m.id = v_membership_id
+    FOR UPDATE OF pe, d;
+
     SELECT jsonb_build_object(
         'full_name', pe.full_name,
         'preferred_name', pe.preferred_name,
@@ -306,8 +313,7 @@ BEGIN
     FROM public.people pe
     JOIN public.memberships m ON m.person_id = pe.id
     JOIN public.member_profile_details d ON d.membership_id = m.id
-    WHERE m.id = v_membership_id
-    FOR UPDATE OF pe, d;
+    WHERE m.id = v_membership_id;
 
     FOR v_key, v_value IN
         SELECT key, value #>> '{}'
@@ -506,6 +512,13 @@ BEGIN
     VALUES (v_membership_id)
     ON CONFLICT (membership_id) DO NOTHING;
 
+    PERFORM 1
+    FROM public.people pe
+    JOIN public.memberships m ON m.person_id = pe.id
+    JOIN public.member_profile_details d ON d.membership_id = m.id
+    WHERE m.id = v_membership_id
+    FOR UPDATE OF pe, d;
+
     SELECT jsonb_build_object(
         'full_name', pe.full_name,
         'preferred_name', pe.preferred_name,
@@ -521,8 +534,7 @@ BEGIN
     FROM public.memberships m
     JOIN public.people pe ON pe.id = m.person_id
     JOIN public.member_profile_details d ON d.membership_id = m.id
-    WHERE m.id = v_membership_id
-    FOR UPDATE OF pe, d;
+    WHERE m.id = v_membership_id;
 
     -- Compare only fields included in this request. Unrelated profile edits
     -- should not invalidate this request, but changed requested fields must.
