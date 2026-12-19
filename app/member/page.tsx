@@ -72,6 +72,12 @@ export default async function MemberDashboardPage() {
               >
                 View digital membership ID
               </Link>
+              <Link
+                href="/member/activities"
+                className="inline-flex items-center justify-center border border-[#045B01] px-5 py-3 text-sm font-bold text-[#045B01] transition hover:bg-[#045B01]/5"
+              >
+                View activity history
+              </Link>
             </div>
           </div>
         </section>
