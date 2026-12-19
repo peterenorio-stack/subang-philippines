@@ -410,7 +410,6 @@ DECLARE
     v_email text;
     v_confirmed_at timestamptz;
     v_actor_person_id uuid;
-    v_hr_unit_id uuid;
     v_membership_id uuid;
     v_person_id uuid;
     v_request_id uuid;
@@ -428,12 +427,6 @@ BEGIN
     IF v_confirmed_at IS NULL OR v_email IS NULL OR v_email = '' THEN
         RAISE EXCEPTION 'Please verify your email address before continuing.';
     END IF;
-
-    SELECT id INTO v_hr_unit_id
-      FROM public.organizational_units
-     WHERE code = 'DEPT-HR-MEMBERSHIP'
-       AND unit_type = 'department'
-       AND is_active = TRUE;
 
     IF v_actor_person_id IS NOT NULL THEN
         RAISE EXCEPTION 'This portal account is already linked to a Subang person. Sign out and use the member's own unlinked account.';
