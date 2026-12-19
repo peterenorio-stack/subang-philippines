@@ -1,0 +1,89 @@
+"use server";
+
+import { NextResponse } from "next/server";
+import { Resend } from "resend";
+import { createClient } from "@/lib/supabase/server";
+
+export const runtime = "nodejs";
+
+export async function POST(request: Request) {
+  let invitationId: string | null = null;
+
+  try {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) {
+      return NextResponse.json({ error: "Please sign in with an authorized HR/Membership or National Executive President account." }, { status: 401 });
+    }
+
+    const body = await request.json();
+    const membershipNumber = String(body.membershipNumber ?? "").trim();
+    const recipientEmail = String(body.recipientEmail ?? "").trim().toLowerCase();
+    if (!membershipNumber || !recipientEmail) {
+      return NextResponse.json({ error: "Membership number and recipient email are required." }, { status: 400 });
+    }
+
+    const { data, error } = await supabase.rpc("create_member_account_invitation", {
+      p_membership_number: membershipNumber,
+      p_recipient_email: recipientEmail,
+      p_expires_in_hours: 72,
+    });
+    if (error) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
+
+    invitationId = data?.invitation_id ?? null;
+    const token = String(data?.token ?? "");
+    const email = String(data?.recipient_email ?? recipientEmail);
+    if (!invitationId || token.length < 40) {
+      return NextResponse.json({ error: "The invitation could not be prepared. Please try again." }, { status: 500 });
+    }
+
+    const apiKey = process.env.RESEND_API_KEY;
+    if (!apiKey) {
+      await supabase.rpc("revoke_member_account_invitation", {
+        p_invitation_id: invitationId,
+        p_reason: "Invitation email service is not configured.",
+      });
+      return NextResponse.json({ error: "The invitation email service is not configured. No active invitation was left behind." }, { status: 503 });
+    }
+
+    const origin = new URL(request.url).origin;
+    const invitationUrl = `${origin}/member/activate?invite=${encodeURIComponent(token)}`;
+    const resend = new Resend(apiKey);
+    const result = await resend.emails.send({
+      from: "Subang Philippines <noreply@subangphilippines.org>",
+      to: [email],
+      subject: "Your Subang member portal activation invitation",
+      text: [
+        "You have been invited to activate your existing Subang Philippines membership account.",
+        "",
+        "Open this secure, single-use link using the email address this invitation was sent to:",
+        invitationUrl,
+        "",
+        "The link expires in 72 hours. If you were not expecting this invitation, you may ignore this email or contact Subang HR/Membership.",
+        "",
+        "Subang Philippines",
+        "Live. Create. Inspire.",
+      ].join("\n"),
+    });
+
+    if (result.error) {
+      await supabase.rpc("revoke_member_account_invitation", {
+        p_invitation_id: invitationId,
+        p_reason: "Resend delivery failed.",
+      });
+      return NextResponse.json({ error: "The invitation could not be emailed. The invitation was revoked; please verify the address and try again." }, { status: 502 });
+    }
+
+    return NextResponse.json({
+      success: true,
+      recipientEmail: email,
+      expiresAt: data.expires_at,
+      message: "The invitation email was sent successfully.",
+    });
+  } catch (error) {
+    console.error("Member activation invitation failed:", error);
+    return NextResponse.json({ error: "Unable to send the invitation. Please try again." }, { status: 500 });
+  }
+}
