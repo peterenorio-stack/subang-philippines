@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import MemberProfilePhoto from "./MemberProfilePhoto";
+import MemberProfileUpdates from "./MemberProfileUpdates";
 
 export default async function MemberProfilePage() {
   const supabase = await createClient();
@@ -46,6 +47,8 @@ export default async function MemberProfilePage() {
         </p>
 
         <MemberProfilePhoto initialUrl={photoData?.signedUrl || null} />
+
+        <MemberProfileUpdates />
 
         <section className="mt-8 overflow-hidden border border-[#470112]/10 bg-white">
           <div className="border-b border-[#470112]/10 bg-[#470112] px-6 py-6 text-white sm:px-8">
