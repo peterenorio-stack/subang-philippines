@@ -23,13 +23,15 @@ export default function MemberLoginPage() {
     try {
       const supabase = createClient();
       const normalizedEmail = email.trim().toLowerCase();
+      const requestedNext = new URLSearchParams(window.location.search).get("next") || "/member";
+      const nextPath = requestedNext.startsWith("/") && !requestedNext.startsWith("//") ? requestedNext : "/member";
 
       if (mode === "signup") {
         const { error: signUpError } = await supabase.auth.signUp({
           email: normalizedEmail,
           password,
           options: {
-            emailRedirectTo: `${window.location.origin}/member/confirm`,
+            emailRedirectTo: `${window.location.origin}/member/confirm?next=${encodeURIComponent(nextPath)}`,
           },
         });
 
@@ -42,7 +44,7 @@ export default function MemberLoginPage() {
         });
 
         if (signInError) throw signInError;
-        router.replace("/member");
+        router.replace(nextPath);
         router.refresh();
       }
     } catch (caught) {
