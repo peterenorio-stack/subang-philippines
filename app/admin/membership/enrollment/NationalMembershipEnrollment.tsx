@@ -29,6 +29,8 @@ export default function NationalMembershipEnrollment() {
   const [personId, setPersonId] = useState("");
   const [fullName, setFullName] = useState("");
   const [preferredName, setPreferredName] = useState("");
+  const [checkedForDuplicates, setCheckedForDuplicates] = useState(false);
+  const [confirmDistinctPerson, setConfirmDistinctPerson] = useState(false);
   const [effectiveDate, setEffectiveDate] = useState(manilaToday());
   const [category, setCategory] = useState("Regular");
   const [reason, setReason] = useState("");
@@ -74,6 +76,29 @@ export default function NationalMembershipEnrollment() {
     }
   }
 
+  async function checkPossibleDuplicates() {
+    if (fullName.trim().length < 2) {
+      setError("Enter the person's full name before checking existing records.");
+      return;
+    }
+    setSearching(true);
+    setError("");
+    setCheckedForDuplicates(false);
+    setConfirmDistinctPerson(false);
+    const response = await supabase.rpc("search_people_for_membership_enrollment", {
+      p_search: fullName.trim(),
+      p_limit: 20,
+    });
+    setSearching(false);
+    if (response.error) {
+      setError(response.error.message);
+      setPeople([]);
+      return;
+    }
+    setPeople((response.data ?? []) as Person[]);
+    setCheckedForDuplicates(true);
+  }
+
   async function submitEnrollment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
@@ -88,6 +113,14 @@ export default function NationalMembershipEnrollment() {
     }
     if (personMode === "new" && !fullName.trim()) {
       setError("Enter the person's full name.");
+      return;
+    }
+    if (personMode === "new" && !checkedForDuplicates) {
+      setError("Check existing person records before creating a new person record.");
+      return;
+    }
+    if (personMode === "new" && !confirmDistinctPerson) {
+      setError("Confirm that you reviewed the possible matches and that this is a distinct person.");
       return;
     }
     let parsedHistorical: Record<string, unknown>;
@@ -191,7 +224,21 @@ export default function NationalMembershipEnrollment() {
           {people.length === 0 && searchText.trim().length >= 2 && !searching && <p className="mt-3 text-xs text-[#241b1d]/55">No eligible person results yet. Search to refresh the results or create a new person record if appropriate.</p>}
         </div> : <>
           <label className="text-sm font-bold text-[#241b1d]">Full name
-            <input value={fullName} onChange={e => setFullName(e.target.value)} required maxLength={200} className="mt-2 block w-full border border-[#470112]/20 bg-white px-3 py-3 font-normal" />
+            <input value={fullName} onChange={e => { setFullName(e.target.value); setCheckedForDuplicates(false); setConfirmDistinctPerson(false); setPeople([]); }} required maxLength={200} className="mt-2 block w-full border border-[#470112]/20 bg-white px-3 py-3 font-normal" />
+            <button type="button" onClick={() => void checkPossibleDuplicates()} disabled={searching || fullName.trim().length < 2} className="mt-2 border border-[#00619F]/30 px-4 py-2 text-xs font-bold text-[#00619F] disabled:opacity-50">{searching ? "Checking records…" : "Check existing person records"}</button>
+            {checkedForDuplicates && <div className="mt-3 border border-[#B28A3B]/35 bg-[#FBF7ED] p-3 text-xs leading-5 text-[#241b1d]/70">
+              {people.length > 0 ? (
+                <>
+                  <p className="font-bold text-[#470112]">Possible existing records found</p>
+                  <ul className="mt-2 list-disc pl-5">{people.map(person => <li key={person.person_id}>{person.full_name}{person.preferred_name ? ` · ${person.preferred_name}` : ""}</li>)}</ul>
+                  <button type="button" onClick={() => setPersonMode("existing")} className="mt-3 font-bold text-[#00619F] underline">Use an existing person record instead</button>
+                </>
+              ) : <p>No matching un-enrolled person records were found in the current register.</p>}
+            </div>}
+            <label className="mt-3 flex items-start gap-2 text-xs font-normal leading-5 text-[#241b1d]/70">
+              <input type="checkbox" checked={confirmDistinctPerson} onChange={e => setConfirmDistinctPerson(e.target.checked)} disabled={!checkedForDuplicates} className="mt-1" />
+              <span>I reviewed the possible matches and confirm this is a distinct person, not an existing Subang person record.</span>
+            </label>
           </label>
           <label className="text-sm font-bold text-[#241b1d]">Preferred name (optional)
             <input value={preferredName} onChange={e => setPreferredName(e.target.value)} maxLength={100} className="mt-2 block w-full border border-[#470112]/20 bg-white px-3 py-3 font-normal" />
