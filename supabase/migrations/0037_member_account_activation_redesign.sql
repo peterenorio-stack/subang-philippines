@@ -365,6 +365,19 @@ BEGIN
        AND unit_type = 'department'
        AND is_active = TRUE;
 
+    IF v_actor_person_id IS NOT NULL THEN
+        RAISE EXCEPTION 'This portal account is already linked to a Subang person. Sign out and use the member's own unlinked account.';
+    END IF;
+
+    IF EXISTS (
+        SELECT 1
+          FROM public.user_profiles up
+         WHERE up.auth_user_id = v_user_id
+           AND up.person_id IS NOT NULL
+    ) THEN
+        RAISE EXCEPTION 'This portal account is already linked to a Subang person.';
+    END IF;
+
     IF v_actor_person_id IS NOT NULL AND (
         public.is_subang_national_executive_president()
         OR COALESCE(public.has_permission('membership_applications.view', v_hr_unit_id), FALSE)
@@ -560,6 +573,22 @@ BEGIN
     RETURN jsonb_build_object('status', 'rejected');
 END;
 $function$;
+
+ALTER TABLE public.member_account_activation_invitations
+    DROP CONSTRAINT member_activation_invitation_claim_state_check;
+
+ALTER TABLE public.member_account_activation_invitations
+    ADD CONSTRAINT member_activation_invitation_claim_state_check CHECK (
+        (status IN ('pending', 'expired') AND claimed_auth_user_id IS NULL AND claimed_at IS NULL)
+        OR (status IN ('claimed', 'approved', 'rejected') AND claimed_auth_user_id IS NOT NULL AND claimed_at IS NOT NULL)
+        OR (
+            status = 'revoked'
+            AND (
+                (claimed_auth_user_id IS NULL AND claimed_at IS NULL)
+                OR (claimed_auth_user_id IS NOT NULL AND claimed_at IS NOT NULL)
+            )
+        )
+    );
 
 ALTER TABLE public.member_account_activation_requests
     ADD COLUMN cancelled_at timestamptz,
