@@ -34,6 +34,12 @@ export async function POST(request: Request) {
     const token = String(data?.token ?? "");
     const email = String(data?.recipient_email ?? recipientEmail);
     if (!invitationId || token.length < 40) {
+      if (invitationId) {
+        await supabase.rpc("revoke_member_account_invitation", {
+          p_invitation_id: invitationId,
+          p_reason: "Invitation token preparation failed.",
+        });
+      }
       return NextResponse.json({ error: "The invitation could not be prepared. Please try again." }, { status: 500 });
     }
 
@@ -57,7 +63,20 @@ export async function POST(request: Request) {
       });
       return NextResponse.json({ error: "The application URL is not configured. No active invitation was left behind." }, { status: 503 });
     }
-    const origin = new URL(trustedBaseUrl).origin;
+    let origin: string;
+    try {
+      const parsedBaseUrl = new URL(trustedBaseUrl);
+      if (parsedBaseUrl.protocol !== "https:" && parsedBaseUrl.hostname !== "localhost") {
+        throw new Error("The configured application URL must use HTTPS.");
+      }
+      origin = parsedBaseUrl.origin;
+    } catch {
+      await supabase.rpc("revoke_member_account_invitation", {
+        p_invitation_id: invitationId,
+        p_reason: "The configured application URL is invalid or insecure.",
+      });
+      return NextResponse.json({ error: "The application URL is invalid. No active invitation was left behind." }, { status: 503 });
+    }
     const invitationUrl = origin + "/member/activate?invite=" + encodeURIComponent(token);
     const resend = new Resend(apiKey);
     let deliveryError: string | null = null;
