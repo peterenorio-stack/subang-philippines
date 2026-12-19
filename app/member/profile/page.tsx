@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import MemberProfilePhoto from "./MemberProfilePhoto";
 
 export default async function MemberProfilePage() {
   const supabase = await createClient();
@@ -15,6 +16,10 @@ export default async function MemberProfilePage() {
   }
 
   const displayName = data.preferred_name || data.full_name || "Member";
+  const { data: photoPath } = await supabase.rpc("get_my_profile_photo_path");
+  const { data: photoData } = photoPath
+    ? await supabase.storage.from("member-profile-photos").createSignedUrl(photoPath, 60 * 60)
+    : { data: null };
 
   return (
     <main className="min-h-screen bg-[#faf7f2]">
@@ -39,6 +44,8 @@ export default async function MemberProfilePage() {
         <p className="mt-3 text-sm leading-6 text-[#241b1d]/70">
           Your verified identity and membership information in Subang Philippines.
         </p>
+
+        <MemberProfilePhoto initialUrl={photoData?.signedUrl || null} />
 
         <section className="mt-8 overflow-hidden border border-[#470112]/10 bg-white">
           <div className="border-b border-[#470112]/10 bg-[#470112] px-6 py-6 text-white sm:px-8">
@@ -72,7 +79,7 @@ export default async function MemberProfilePage() {
         </div>
 
         <p className="mt-5 text-xs leading-5 text-[#241b1d]/55">
-          This page displays information currently verified by your Subang membership record. Additional personal details and profile editing will be introduced in a later stage.
+          Your profile picture can be updated at any time. Membership details shown here are drawn from your verified Subang membership record.
         </p>
       </div>
     </main>
