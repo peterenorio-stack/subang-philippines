@@ -585,6 +585,10 @@ BEGIN
         RAISE EXCEPTION 'This activation request is unavailable or has already been reviewed.';
     END IF;
 
+    IF v_request.requested_email IS NULL THEN
+        RAISE EXCEPTION 'This request predates email-binding safeguards. The account holder must withdraw and resubmit, or HR/Membership must issue a fresh invitation.';
+    END IF;
+
     IF v_request.auth_user_id = auth.uid() THEN
         RAISE EXCEPTION 'You cannot approve or reject your own account activation request.';
     END IF;
