@@ -231,7 +231,12 @@ export default function NationalMembershipEnrollment() {
                 <>
                   <p className="font-bold text-[#470112]">Possible existing records found</p>
                   <ul className="mt-2 list-disc pl-5">{people.map(person => <li key={person.person_id}>{person.full_name}{person.preferred_name ? ` · ${person.preferred_name}` : ""}{person.existing_membership_number ? ` · already enrolled: ${person.existing_membership_number}` : " · no membership linked"}</li>)}</ul>
-                  <button type="button" onClick={() => setPersonMode("existing")} className="mt-3 font-bold text-[#00619F] underline">Use an existing person record instead</button>
+                  {people.some(person => !person.existing_membership_number) && (
+                    <button type="button" onClick={() => { setPeople(current => current.filter(person => !person.existing_membership_number)); setPersonMode("existing"); }} className="mt-3 font-bold text-[#00619F] underline">Use an existing un-enrolled person record instead</button>
+                  )}
+                  {people.every(person => Boolean(person.existing_membership_number)) && (
+                    <p className="mt-3 font-semibold text-[#7A571B]">All listed matches already have membership numbers. Do not enroll the same person again. Create a new record only if the new person is genuinely different.</p>
+                  )}
                 </>
               ) : <p>No matching un-enrolled person records were found in the current register.</p>}
             </div>}
