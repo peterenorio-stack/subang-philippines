@@ -20,6 +20,7 @@ const membershipLinks = [
   { href: "/admin/membership/processing", label: "Chapter processing" },
   { href: "/admin/membership/enrollment", label: "National enrollment" },
   { href: "/admin/membership/corrections", label: "Date corrections" },
+  { href: "/admin/membership/profile-updates", label: "Profile corrections" },
 ];
 
 function isCurrent(currentPath: string, href: string) {
