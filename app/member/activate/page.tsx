@@ -131,6 +131,9 @@ export default function MemberActivationPage() {
                   <button type="button" onClick={() => void acceptInvitation()} disabled={loading} className="mt-5 w-full bg-[#470112] px-5 py-3 font-extrabold text-white disabled:opacity-60">
                     {loading ? "Verifying invitation…" : "Accept invitation and submit for review"}
                   </button>
+                  <button type="button" onClick={async () => { await supabase.auth.signOut(); window.location.assign(loginHref); }} disabled={loading} className="mt-3 w-full border border-[#470112]/20 px-5 py-3 text-sm font-bold text-[#470112] disabled:opacity-60">
+                    Sign out and use a different email account
+                  </button>
                 </>
               ) : (
                 <div className="mt-5 border border-[#B28A3B]/35 bg-[#FBF7ED] p-4">
