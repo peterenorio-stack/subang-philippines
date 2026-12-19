@@ -561,10 +561,91 @@ BEGIN
 END;
 $function$;
 
+ALTER TABLE public.member_account_activation_requests
+    ADD COLUMN cancelled_at timestamptz,
+    ADD COLUMN cancelled_by_auth_user_id uuid;
+
+ALTER TABLE public.member_account_activation_requests
+    DROP CONSTRAINT member_account_activation_requests_status_check,
+    DROP CONSTRAINT member_account_activation_review_state_check;
+
+ALTER TABLE public.member_account_activation_requests
+    ADD CONSTRAINT member_account_activation_requests_status_check
+        CHECK (status IN ('pending', 'approved', 'rejected', 'cancelled')),
+    ADD CONSTRAINT member_account_activation_review_state_check CHECK (
+        (
+            status = 'pending'
+            AND reviewed_at IS NULL AND reviewed_by_person_id IS NULL
+            AND cancelled_at IS NULL AND cancelled_by_auth_user_id IS NULL
+        )
+        OR (
+            status IN ('approved', 'rejected')
+            AND reviewed_at IS NOT NULL AND reviewed_by_person_id IS NOT NULL
+            AND cancelled_at IS NULL AND cancelled_by_auth_user_id IS NULL
+        )
+        OR (
+            status = 'cancelled'
+            AND reviewed_at IS NULL AND reviewed_by_person_id IS NULL
+            AND cancelled_at IS NOT NULL AND cancelled_by_auth_user_id IS NOT NULL
+        )
+    );
+
+CREATE OR REPLACE FUNCTION public.cancel_my_member_account_activation_request()
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'pg_catalog', 'public'
+AS $function$
+DECLARE
+    v_request public.member_account_activation_requests%ROWTYPE;
+BEGIN
+    IF auth.uid() IS NULL THEN
+        RAISE EXCEPTION 'Authentication is required.';
+    END IF;
+
+    SELECT * INTO v_request
+      FROM public.member_account_activation_requests
+     WHERE auth_user_id = auth.uid()
+       AND status = 'pending'
+     FOR UPDATE;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'You do not have a pending activation request to cancel.';
+    END IF;
+
+    UPDATE public.member_account_activation_requests
+       SET status = 'cancelled',
+           cancelled_at = now(),
+           cancelled_by_auth_user_id = auth.uid()
+     WHERE id = v_request.id;
+
+    IF v_request.invitation_id IS NOT NULL THEN
+        UPDATE public.member_account_activation_invitations
+           SET status = 'revoked',
+               review_reason = 'Claim withdrawn by the invited account holder.'
+         WHERE id = v_request.invitation_id
+           AND status = 'claimed';
+    END IF;
+
+    INSERT INTO public.audit_logs (actor_user_id, action, target_type, target_id, details)
+    VALUES (
+        auth.uid(),
+        'membership.account_activation_request_cancelled',
+        'member_account_activation_request',
+        v_request.id,
+        jsonb_build_object('membership_id', v_request.membership_id, 'invitation_id', v_request.invitation_id)
+    );
+
+    RETURN jsonb_build_object('status', 'cancelled');
+END;
+$function$;
+
 REVOKE ALL ON FUNCTION public.create_member_account_invitation(text, text, integer) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.create_member_account_invitation(text, text, integer) TO authenticated;
 REVOKE ALL ON FUNCTION public.revoke_member_account_invitation(uuid, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.revoke_member_account_invitation(uuid, text) TO authenticated;
+REVOKE ALL ON FUNCTION public.cancel_my_member_account_activation_request() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.cancel_my_member_account_activation_request() TO authenticated;
 REVOKE ALL ON FUNCTION public.claim_member_account_invitation(text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.claim_member_account_invitation(text) TO authenticated;
 REVOKE ALL ON FUNCTION public.request_legacy_member_account_activation(text) FROM PUBLIC, anon, authenticated;
