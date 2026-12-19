@@ -178,6 +178,60 @@ BEGIN
 END;
 $function$;
 
+CREATE OR REPLACE FUNCTION public.get_pending_member_account_invitations()
+RETURNS TABLE (
+    invitation_id uuid,
+    membership_number text,
+    full_name text,
+    chapter_name text,
+    recipient_email text,
+    created_at timestamptz,
+    expires_at timestamptz
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path TO 'pg_catalog', 'public'
+AS $function$
+DECLARE
+    v_actor_person_id uuid;
+    v_hr_unit_id uuid;
+BEGIN
+    SELECT up.person_id INTO v_actor_person_id
+      FROM public.user_profiles up
+      JOIN public.people pe ON pe.id = up.person_id AND pe.is_active = TRUE
+     WHERE up.auth_user_id = auth.uid();
+
+    IF auth.uid() IS NULL OR v_actor_person_id IS NULL THEN
+        RAISE EXCEPTION 'An active Subang person profile is required.';
+    END IF;
+
+    SELECT id INTO v_hr_unit_id
+      FROM public.organizational_units
+     WHERE code = 'DEPT-HR-MEMBERSHIP'
+       AND unit_type = 'department'
+       AND is_active = TRUE;
+
+    IF NOT (
+        public.is_subang_national_executive_president()
+        OR (v_hr_unit_id IS NOT NULL AND COALESCE(public.has_permission('membership_applications.view', v_hr_unit_id), FALSE))
+    ) THEN
+        RAISE EXCEPTION 'You are not authorized to view member activation invitations.';
+    END IF;
+
+    RETURN QUERY
+    SELECT i.id, m.membership_number, pe.full_name, ou.name,
+           i.recipient_email, i.created_at, i.expires_at
+      FROM public.member_account_activation_invitations i
+      JOIN public.memberships m ON m.id = i.membership_id
+      JOIN public.people pe ON pe.id = m.person_id
+      JOIN public.organizational_units ou ON ou.id = m.chapter_unit_id
+     WHERE i.status = 'pending'
+       AND i.expires_at > now()
+     ORDER BY i.created_at DESC;
+END;
+$function$;
+
 CREATE OR REPLACE FUNCTION public.revoke_member_account_invitation(
     p_invitation_id uuid,
     p_reason text DEFAULT NULL
@@ -715,6 +769,8 @@ $function$;
 
 REVOKE ALL ON FUNCTION public.create_member_account_invitation(text, text, integer) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.create_member_account_invitation(text, text, integer) TO authenticated;
+REVOKE ALL ON FUNCTION public.get_pending_member_account_invitations() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.get_pending_member_account_invitations() TO authenticated;
 REVOKE ALL ON FUNCTION public.revoke_member_account_invitation(uuid, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.revoke_member_account_invitation(uuid, text) TO authenticated;
 REVOKE ALL ON FUNCTION public.search_all_people_for_membership_enrollment(text, integer) FROM PUBLIC, anon, authenticated;
