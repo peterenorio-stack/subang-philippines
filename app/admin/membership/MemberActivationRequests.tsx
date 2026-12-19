@@ -85,6 +85,7 @@ export default function MemberActivationRequests() {
       setNotice(`Invitation sent to ${result.recipientEmail}. The link expires after 72 hours and can only be used once by that email account.`);
       setMembershipNumber("");
       setRecipientEmail("");
+      await loadRequests();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Unable to send the invitation.");
     } finally {
