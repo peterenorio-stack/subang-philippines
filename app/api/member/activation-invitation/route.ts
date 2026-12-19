@@ -46,27 +46,44 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "The invitation email service is not configured. No active invitation was left behind." }, { status: 503 });
     }
 
-    const origin = new URL(request.url).origin;
-    const invitationUrl = `${origin}/member/activate?invite=${encodeURIComponent(token)}`;
+    const configuredBaseUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+    const trustedBaseUrl = configuredBaseUrl
+      || (process.env.VERCEL_URL ? "https://" + process.env.VERCEL_URL : null)
+      || (process.env.NODE_ENV === "development" ? new URL(request.url).origin : null);
+    if (!trustedBaseUrl) {
+      await supabase.rpc("revoke_member_account_invitation", {
+        p_invitation_id: invitationId,
+        p_reason: "A trusted application base URL is not configured.",
+      });
+      return NextResponse.json({ error: "The application URL is not configured. No active invitation was left behind." }, { status: 503 });
+    }
+    const origin = new URL(trustedBaseUrl).origin;
+    const invitationUrl = origin + "/member/activate?invite=" + encodeURIComponent(token);
     const resend = new Resend(apiKey);
-    const result = await resend.emails.send({
-      from: "Subang Philippines <noreply@subangphilippines.org>",
-      to: [email],
-      subject: "Your Subang member portal activation invitation",
-      text: [
-        "You have been invited to activate your existing Subang Philippines membership account.",
-        "",
-        "Open this secure, single-use link using the email address this invitation was sent to:",
-        invitationUrl,
-        "",
-        "The link expires in 72 hours. If you were not expecting this invitation, you may ignore this email or contact Subang HR/Membership.",
-        "",
-        "Subang Philippines",
-        "Live. Create. Inspire.",
-      ].join("\n"),
-    });
+    let deliveryError: string | null = null;
+    try {
+      const result = await resend.emails.send({
+        from: "Subang Philippines <noreply@subangphilippines.org>",
+        to: [email],
+        subject: "Your Subang member portal activation invitation",
+        text: [
+          "You have been invited to activate your existing Subang Philippines membership account.",
+          "",
+          "Open this secure, single-use link using the email address this invitation was sent to:",
+          invitationUrl,
+          "",
+          "The link expires in 72 hours. If you were not expecting this invitation, you may ignore this email or contact Subang HR/Membership.",
+          "",
+          "Subang Philippines",
+          "Live. Create. Inspire.",
+        ].join("\n"),
+      });
+      deliveryError = result.error?.message ?? null;
+    } catch (error) {
+      deliveryError = error instanceof Error ? error.message : "Unknown email delivery error";
+    }
 
-    if (result.error) {
+    if (deliveryError) {
       await supabase.rpc("revoke_member_account_invitation", {
         p_invitation_id: invitationId,
         p_reason: "Resend delivery failed.",
