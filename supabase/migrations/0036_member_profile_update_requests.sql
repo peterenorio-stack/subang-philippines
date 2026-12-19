@@ -252,6 +252,7 @@ DECLARE
     v_proposed jsonb := '{}'::jsonb;
     v_key text;
     v_value text;
+    v_max_length integer;
     v_request_id uuid;
     v_allowed text[] := ARRAY[
         'full_name', 'preferred_name', 'contact_email', 'phone_number',
@@ -333,13 +334,19 @@ BEGIN
             RAISE EXCEPTION 'Blank values are not accepted. Contact HR/Membership if a field must be cleared.';
         END IF;
 
-        IF length(v_value) > CASE
-            WHEN v_key IN ('full_name', 'preferred_name', 'emergency_contact_name') THEN 200
-            WHEN v_key = 'contact_email' THEN 254
-            WHEN v_key IN ('phone_number', 'emergency_contact_phone') THEN 40
-            WHEN v_key = 'emergency_contact_relationship' THEN 100
-            ELSE 1000
-        END THEN
+        IF v_key IN ('full_name', 'preferred_name', 'emergency_contact_name') THEN
+            v_max_length := 200;
+        ELSIF v_key = 'contact_email' THEN
+            v_max_length := 254;
+        ELSIF v_key IN ('phone_number', 'emergency_contact_phone') THEN
+            v_max_length := 40;
+        ELSIF v_key = 'emergency_contact_relationship' THEN
+            v_max_length := 100;
+        ELSE
+            v_max_length := 1000;
+        END IF;
+
+        IF length(v_value) > v_max_length THEN
             RAISE EXCEPTION 'The proposed value for % is too long.', v_key;
         END IF;
 
