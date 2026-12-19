@@ -43,7 +43,11 @@ INSERT INTO public.member_profile_details (
 SELECT
     m.id,
     CASE
-        WHEN lower(btrim(COALESCE(mad.submitted_details->>'emailAddress', ''))) ~* '^[A-Z0-9.!#$%&''*+/=?^_`{|}~-]+@[A-Z0-9-]+(\\.[A-Z0-9-]+)+
+        WHEN length(lower(btrim(COALESCE(mad.submitted_details->>'emailAddress', '')))) <= 254
+         AND lower(btrim(COALESCE(mad.submitted_details->>'emailAddress', ''))) ~* '^[A-Z0-9.!#$%&''*+/=?^_\`{|}~-]+@[A-Z0-9-]+(\.[A-Z0-9-]+)+$'
+        THEN lower(btrim(mad.submitted_details->>'emailAddress'))
+        ELSE NULL
+    END,
     NULLIF(btrim(mad.submitted_details->>'phoneNumber'), ''),
     NULLIF(btrim(mad.submitted_details->>'residentialAddress'), ''),
     NULLIF(btrim(mad.submitted_details->>'permanentAddress'), ''),
@@ -961,7 +965,7 @@ SECURITY DEFINER
 SET search_path TO 'pg_catalog', 'public'
 AS $function$
 DECLARE
-    v_national_unit_id uuid;
+    v_hr_unit_id uuid;
 BEGIN
     IF auth.uid() IS NULL THEN
         RAISE EXCEPTION 'Authentication is required.';
@@ -975,13 +979,13 @@ BEGIN
         RAISE EXCEPTION 'An active Subang person profile is required.';
     END IF;
 
-    SELECT id INTO v_national_unit_id
+    SELECT id INTO v_hr_unit_id
     FROM public.organizational_units
-    WHERE code = 'SUBANG-NATIONAL' AND unit_type = 'national' AND is_active = TRUE;
+    WHERE code = 'DEPT-HR-MEMBERSHIP' AND unit_type = 'department' AND is_active = TRUE;
 
-    IF v_national_unit_id IS NULL OR NOT (
+    IF NOT (
         public.is_subang_national_executive_president()
-        OR public.has_permission('membership_applications.view', v_national_unit_id)
+        OR (v_hr_unit_id IS NOT NULL AND COALESCE(public.has_permission('membership_applications.view', v_hr_unit_id), FALSE))
     ) THEN
         RAISE EXCEPTION 'Only authorized national HR/Membership reviewers or the Executive President may review profile update requests.';
     END IF;
@@ -1009,7 +1013,7 @@ SET search_path TO 'pg_catalog', 'public'
 AS $function$
 DECLARE
     v_actor_person_id uuid;
-    v_national_unit_id uuid;
+    v_hr_unit_id uuid;
     v_request public.member_profile_update_requests%ROWTYPE;
     v_membership_id uuid;
     v_current jsonb;
@@ -1029,13 +1033,13 @@ BEGIN
         RAISE EXCEPTION 'An active Subang person profile is required.';
     END IF;
 
-    SELECT id INTO v_national_unit_id
+    SELECT id INTO v_hr_unit_id
     FROM public.organizational_units
-    WHERE code = 'SUBANG-NATIONAL' AND unit_type = 'national' AND is_active = TRUE;
+    WHERE code = 'DEPT-HR-MEMBERSHIP' AND unit_type = 'department' AND is_active = TRUE;
 
-    IF v_national_unit_id IS NULL OR NOT (
+    IF NOT (
         public.is_subang_national_executive_president()
-        OR public.has_permission('membership_applications.view', v_national_unit_id)
+        OR (v_hr_unit_id IS NOT NULL AND COALESCE(public.has_permission('membership_applications.view', v_hr_unit_id), FALSE))
     ) THEN
         RAISE EXCEPTION 'You are not authorized to review member profile update requests.';
     END IF;
