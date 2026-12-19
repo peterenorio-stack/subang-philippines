@@ -244,6 +244,7 @@ DECLARE
     v_preferred_name text;
     v_current jsonb;
     v_previous jsonb := '{}'::jsonb;
+    v_proposed jsonb := '{}'::jsonb;
     v_key text;
     v_value text;
     v_request_id uuid;
@@ -341,6 +342,7 @@ BEGIN
         END IF;
 
         v_previous := v_previous || jsonb_build_object(v_key, v_current->v_key);
+        v_proposed := v_proposed || jsonb_build_object(v_key, v_value);
     END LOOP;
 
     IF v_previous = '{}'::jsonb THEN
@@ -359,7 +361,7 @@ BEGIN
         previous_values, member_reason
     )
     VALUES (
-        v_membership_id, v_person_id, p_changes, v_previous, btrim(p_reason)
+        v_membership_id, v_person_id, v_proposed, v_previous, btrim(p_reason)
     )
     RETURNING id INTO v_request_id;
 
@@ -369,7 +371,7 @@ BEGIN
     )
     VALUES (
         v_request_id, v_membership_id, v_person_id, 'submitted',
-        v_previous, p_changes, btrim(p_reason)
+        v_previous, v_proposed, btrim(p_reason)
     );
 
     RETURN v_request_id;
