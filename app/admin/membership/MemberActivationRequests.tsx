@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 
 type ActivationRequest = {
@@ -22,6 +22,9 @@ function formatRequestedAt(value: string) {
 export default function MemberActivationRequests() {
   const supabase = useMemo(() => createClient(), []);
   const [requests, setRequests] = useState<ActivationRequest[]>([]);
+  const [membershipNumber, setMembershipNumber] = useState("");
+  const [recipientEmail, setRecipientEmail] = useState("");
+  const [sendingInvite, setSendingInvite] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState("");
   const [error, setError] = useState("");
@@ -41,6 +44,29 @@ export default function MemberActivationRequests() {
   }, [supabase]);
 
   useEffect(() => { void loadRequests(); }, [loadRequests]);
+
+  async function sendInvitation(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSendingInvite(true);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch("/api/member/activation-invitation", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ membershipNumber: membershipNumber.trim(), recipientEmail: recipientEmail.trim() }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Unable to send the invitation.");
+      setNotice(`Invitation sent to ${result.recipientEmail}. The link expires after 72 hours and can only be used once by that email account.`);
+      setMembershipNumber("");
+      setRecipientEmail("");
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Unable to send the invitation.");
+    } finally {
+      setSendingInvite(false);
+    }
+  }
 
   async function review(request: ActivationRequest, approve: boolean) {
     if (approve) {
@@ -81,22 +107,41 @@ export default function MemberActivationRequests() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-xs font-extrabold uppercase tracking-[.15em] text-[#045B01]">Account administration</p>
-          <h2 className="mt-2 text-xl font-extrabold text-[#470112]">Legacy member account requests</h2>
-          <p className="mt-1 max-w-3xl text-sm leading-6 text-[#241b1d]/60">Only authorized HR/Membership personnel and the National Executive President can review these requests. Verify the member's identity independently before approving an account link.</p>
+          <h2 className="mt-2 text-xl font-extrabold text-[#470112]">Member account activation</h2>
+          <p className="mt-1 max-w-3xl text-sm leading-6 text-[#241b1d]/60">Issue a secure invitation to an existing legacy/direct member, or review a member-initiated request. The recipient must verify their own email account. HR accounts cannot submit member self-requests.</p>
         </div>
         <button type="button" onClick={() => void loadRequests()} disabled={loading} className="border border-[#470112]/20 px-4 py-2 text-sm font-bold text-[#470112] disabled:opacity-50">
           {loading ? "Refreshing…" : "Refresh requests"}
         </button>
       </div>
 
+      <form onSubmit={sendInvitation} className="mt-6 grid gap-4 border border-[#B28A3B]/35 bg-[#FBF7ED] p-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+        <label className="block text-sm font-bold text-[#241b1d]">
+          Existing membership number
+          <input value={membershipNumber} onChange={event => setMembershipNumber(event.target.value)} required placeholder="SUB-2026-000027" className="mt-2 w-full border border-[#470112]/20 bg-white px-3 py-3 font-normal uppercase outline-none focus:border-[#00619F]" />
+        </label>
+        <label className="block text-sm font-bold text-[#241b1d]">
+          Member's own email address
+          <input type="email" value={recipientEmail} onChange={event => setRecipientEmail(event.target.value)} required placeholder="member@example.com" className="mt-2 w-full border border-[#470112]/20 bg-white px-3 py-3 font-normal outline-none focus:border-[#00619F]" />
+        </label>
+        <button type="submit" disabled={sendingInvite} className="bg-[#470112] px-5 py-3 text-sm font-extrabold text-white disabled:opacity-50">
+          {sendingInvite ? "Sending…" : "Send invitation"}
+        </button>
+        <p className="text-xs leading-5 text-[#241b1d]/55 sm:col-span-3">The system checks the existing active membership, prevents inviting your own signed-in officer email, and sends a single-use link that expires after 72 hours. Reissuing an invitation invalidates the previous pending link.</p>
+      </form>
+
       {error && <p role="alert" className="mt-4 border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>}
       {notice && <p role="status" className="mt-4 border border-[#045B01]/20 bg-[#045B01]/5 px-4 py-3 text-sm text-[#045B01]">{notice}</p>}
 
-      <div className="mt-5 overflow-x-auto border border-[#470112]/10">
+      <div className="mt-6">
+        <h3 className="font-extrabold text-[#470112]">Pending member verification requests</h3>
+        <p className="mt-1 text-xs text-[#241b1d]/55">An invitation appears here after its recipient has opened the link, signed in with the invited email, and submitted the claim.</p>
+      </div>
+      <div className="mt-4 overflow-x-auto border border-[#470112]/10">
         <table className="w-full min-w-[760px] text-left text-sm">
           <thead className="bg-[#470112] text-white">
             <tr>
-              {["Member", "Chapter", "Account email", "Requested", "Review"].map(label => <th key={label} className="px-4 py-3 font-bold">{label}</th>)}
+              {["Member", "Chapter", "Verified account email", "Requested", "Review"].map(label => <th key={label} className="px-4 py-3 font-bold">{label}</th>)}
             </tr>
           </thead>
           <tbody className="divide-y divide-[#470112]/10">
@@ -122,13 +167,13 @@ export default function MemberActivationRequests() {
               </tr>
             ))}
             {!loading && requests.length === 0 && (
-              <tr><td colSpan={5} className="px-5 py-8 text-center text-sm text-[#241b1d]/50">No pending legacy member account requests.</td></tr>
+              <tr><td colSpan={5} className="px-5 py-8 text-center text-sm text-[#241b1d]/50">No pending member account requests.</td></tr>
             )}
             {loading && <tr><td colSpan={5} className="px-5 py-8 text-center text-sm text-[#241b1d]/50">Loading activation requests…</td></tr>}
           </tbody>
         </table>
       </div>
-      <p className="mt-3 text-xs leading-5 text-[#241b1d]/45">Approving links the verified Supabase account to the existing member record. It does not create a new person or membership and does not change the membership number.</p>
+      <p className="mt-3 text-xs leading-5 text-[#241b1d]/45">Approval links the verified Supabase account to the existing person record. It does not create a new person or membership and does not change the membership number.</p>
     </section>
   );
 }
