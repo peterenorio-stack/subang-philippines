@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import type { FormEvent } from "react";
 import { createClient } from "@/lib/supabase/client";
 
 type Profile = {
@@ -93,7 +94,7 @@ export default function MemberProfileUpdates() {
 
   const pending = history.some((item) => item.status === "pending");
 
-  async function submit(event: React.FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!profile) return;
     const changes: Record<string, string> = {};
