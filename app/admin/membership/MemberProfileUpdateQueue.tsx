@@ -124,7 +124,7 @@ export default function MemberProfileUpdateQueue() {
                 <thead className="bg-[#faf7f2] text-xs uppercase tracking-wide text-[#045B01]">
                   <tr>
                     <th className="px-3 py-3">Field</th>
-                    <th className="px-3 py-3">Current value</th>
+                    <th className="px-3 py-3">Value when submitted</th>
                     <th className="px-3 py-3">Proposed value</th>
                   </tr>
                 </thead>
