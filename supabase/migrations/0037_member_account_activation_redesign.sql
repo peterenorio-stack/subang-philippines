@@ -318,7 +318,7 @@ DECLARE
     v_request_id uuid;
 BEGIN
     IF v_user_id IS NULL THEN
-        RAISE EXCEPTION 'Please sign in using the member's own account before accepting this invitation.';
+        RAISE EXCEPTION 'Please sign in using the member''s own account before accepting this invitation.';
     END IF;
 
     SELECT lower(btrim(email)), email_confirmed_at
@@ -431,7 +431,7 @@ BEGIN
     END IF;
 
     IF v_actor_person_id IS NOT NULL THEN
-        RAISE EXCEPTION 'This portal account is already linked to a Subang person. Sign out and use the member's own unlinked account.';
+        RAISE EXCEPTION 'This portal account is already linked to a Subang person. Sign out and use the member''s own unlinked account.';
     END IF;
 
     SELECT m.id, m.person_id
