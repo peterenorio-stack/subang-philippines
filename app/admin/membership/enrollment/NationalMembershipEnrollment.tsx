@@ -4,7 +4,7 @@ import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 
 type Chapter = { chapter_id: string; chapter_code: string; chapter_name: string; chapter_level: string };
-type Person = { person_id: string; full_name: string; preferred_name: string | null };
+type Person = { person_id: string; full_name: string; preferred_name: string | null; existing_membership_number?: string | null };
 type EnrollmentResult = { membership_id: string; membership_number: string; person_id: string; enrollment_id: string };
 
 function manilaToday() {
@@ -85,7 +85,7 @@ export default function NationalMembershipEnrollment() {
     setError("");
     setCheckedForDuplicates(false);
     setConfirmDistinctPerson(false);
-    const response = await supabase.rpc("search_people_for_membership_enrollment", {
+    const response = await supabase.rpc("search_all_people_for_membership_enrollment", {
       p_search: fullName.trim(),
       p_limit: 20,
     });
@@ -230,7 +230,7 @@ export default function NationalMembershipEnrollment() {
               {people.length > 0 ? (
                 <>
                   <p className="font-bold text-[#470112]">Possible existing records found</p>
-                  <ul className="mt-2 list-disc pl-5">{people.map(person => <li key={person.person_id}>{person.full_name}{person.preferred_name ? ` · ${person.preferred_name}` : ""}</li>)}</ul>
+                  <ul className="mt-2 list-disc pl-5">{people.map(person => <li key={person.person_id}>{person.full_name}{person.preferred_name ? ` · ${person.preferred_name}` : ""}{person.existing_membership_number ? ` · already enrolled: ${person.existing_membership_number}` : " · no membership linked"}</li>)}</ul>
                   <button type="button" onClick={() => setPersonMode("existing")} className="mt-3 font-bold text-[#00619F] underline">Use an existing person record instead</button>
                 </>
               ) : <p>No matching un-enrolled person records were found in the current register.</p>}
