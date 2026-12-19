@@ -37,7 +37,7 @@ export default async function MemberDashboardPage() {
       </header>
 
       <div className="mx-auto max-w-6xl px-5 py-8 sm:py-10">
-        <section className="relative overflow-hidden bg-[#470112] px-6 py-8 text-white sm:px-9 sm:py-10">
+        <section className="relative overflow-hidden bg-[#00619F] px-6 py-8 text-white sm:px-9 sm:py-10">
           <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-24 h-72 w-72 rounded-full border-[36px] border-[#B28A3B]/25" />
           <div className="relative flex flex-col gap-6 sm:flex-row sm:items-center">
             <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-full border-[3px] border-[#B28A3B] bg-white/10">
@@ -101,7 +101,7 @@ export default async function MemberDashboardPage() {
           </div>
           <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <DashboardLink href="/member/id" title="Digital Membership ID" description="View your digital identification and membership details." action="Open Digital ID" />
-            <DashboardLink href="/member/profile" title="My Membership Profile" description="Review your verified information and update your profile picture." action="View profile" />
+            <DashboardLink href="/member/profile" title="My Membership Profile" description="Review your verified information, update your profile picture, and request corrections to your details." action="View profile" />
             <DashboardLink href="/member/activities" title="My Activity History" description="Review your verified participation and session attendance." action="View activity history" />
           </div>
         </section>
