@@ -56,7 +56,7 @@ export default function MemberActivationRequests() {
       setRequests((requestResult.data ?? []) as ActivationRequest[]);
     }
     if (invitationResult.error) {
-      setError(current => current || invitationResult.error.message);
+      setError(invitationResult.error.message);
       setInvitations([]);
     } else {
       setInvitations((invitationResult.data ?? []) as ActivationInvitation[]);
@@ -238,17 +238,20 @@ export default function MemberActivationRequests() {
                 <td className="px-4 py-4 align-top text-xs text-[#241b1d]/60">{formatRequestedAt(request.requested_at)}</td>
                 <td className="px-4 py-4 align-top">
                   <div className="flex flex-wrap gap-2">
-                    <button type="button" disabled={!!busyId} onClick={() => void review(request, true)} className="bg-[#045B01] px-3 py-2 text-xs font-bold text-white disabled:opacity-50">
-                      {busyId === request.request_id ? "Saving…" : "Verify and approve"}
-                    </button>
-                    {currentUserEmail && request.requested_email.toLowerCase() === currentUserEmail && (
+                    {currentUserEmail && request.requested_email.toLowerCase() === currentUserEmail ? (
                       <button type="button" disabled={!!busyId} onClick={() => void withdrawOwnRequest(request)} className="border border-[#B28A3B]/50 px-3 py-2 text-xs font-bold text-[#7A571B] disabled:opacity-50">
                         {busyId === request.request_id ? "Saving…" : "Withdraw my request"}
                       </button>
+                    ) : (
+                      <>
+                        <button type="button" disabled={!!busyId} onClick={() => void review(request, true)} className="bg-[#045B01] px-3 py-2 text-xs font-bold text-white disabled:opacity-50">
+                          {busyId === request.request_id ? "Saving…" : "Verify and approve"}
+                        </button>
+                        <button type="button" disabled={!!busyId} onClick={() => void review(request, false)} className="border border-red-200 px-3 py-2 text-xs font-bold text-red-700 disabled:opacity-50">
+                          Decline
+                        </button>
+                      </>
                     )}
-                    <button type="button" disabled={!!busyId} onClick={() => void review(request, false)} className="border border-red-200 px-3 py-2 text-xs font-bold text-red-700 disabled:opacity-50">
-                      Decline
-                    </button>
                   </div>
                 </td>
               </tr>
