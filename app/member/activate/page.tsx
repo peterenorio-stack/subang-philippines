@@ -14,13 +14,18 @@ export default function MemberActivationPage() {
   const [userEmail, setUserEmail] = useState("");
   const [signedIn, setSignedIn] = useState(false);
   const [inviteToken, setInviteToken] = useState("");
+  const [hasPendingRequest, setHasPendingRequest] = useState(false);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     setInviteToken(params.get("invite") || "");
-    void supabase.auth.getUser().then(({ data }) => {
+    void supabase.auth.getUser().then(async ({ data }) => {
       setSignedIn(Boolean(data.user));
       setUserEmail(data.user?.email || "");
+      if (data.user && !params.get("invite")) {
+        const { data: status } = await supabase.rpc("get_my_member_account_status");
+        setHasPendingRequest(status?.status === "pending_review");
+      }
     });
   }, [supabase]);
 
@@ -49,12 +54,31 @@ export default function MemberActivationPage() {
         setMessage("Your membership is verified and your account is now linked. You can continue to the Member Dashboard.");
       } else {
         setMessage("Your request has been submitted for HR/Membership verification. Your account will only be linked after approval.");
+        setHasPendingRequest(data?.status === "pending_review");
       }
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "We could not complete activation. Please try again.");
     } finally {
       setLoading(false);
     }
+  }
+
+  async function cancelPendingRequest() {
+    setError("");
+    setMessage("");
+    const confirmed = window.confirm("Cancel your pending activation request? Its history will be retained, and HR can issue a fresh invitation afterward.");
+    if (!confirmed) return;
+    setLoading(true);
+    const { data, error: rpcError } = await supabase.rpc("cancel_my_member_account_activation_request");
+    setLoading(false);
+    if (rpcError) {
+      setError(rpcError.message);
+      return;
+    }
+    setHasPendingRequest(false);
+    setMessage(data?.status === "cancelled"
+      ? "Your pending request has been cancelled. Its audit history remains preserved."
+      : "Your request could not be cancelled.");
   }
 
   async function acceptInvitation() {
@@ -71,7 +95,9 @@ export default function MemberActivationPage() {
       if (rpcError) throw rpcError;
       setMessage(data?.status === "pending_review"
         ? "Invitation accepted. Your verified email and membership claim have been submitted to HR/Membership for final identity verification."
-        : "Your invitation was processed.");
+        : data?.status === "expired"
+          ? "This invitation has expired. Please contact HR/Membership for a new invitation."
+          : "Your invitation was processed.");
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "We could not accept this invitation.");
     } finally {
@@ -135,6 +161,13 @@ export default function MemberActivationPage() {
                   <span className="mt-1 block pl-6 text-sm text-[#241b1d]/65">HR/Membership will independently verify your identity before linking your account.</span>
                 </label>
               </div>
+              {hasPendingRequest && (
+                <div className="mt-5 border border-[#B28A3B]/35 bg-[#FBF7ED] p-4">
+                  <p className="text-sm font-bold text-[#470112]">You already have a pending activation request.</p>
+                  <p className="mt-1 text-xs leading-5 text-[#241b1d]/60">If this request was submitted using the wrong account, you can cancel it here. Its audit history will be retained, and HR can then issue an invitation to the correct email.</p>
+                  <button type="button" onClick={() => void cancelPendingRequest()} disabled={loading} className="mt-3 border border-[#470112]/25 px-4 py-2 text-xs font-bold text-[#470112] disabled:opacity-50">{loading ? "Please wait…" : "Cancel my pending request"}</button>
+                </div>
+              )}
               <form onSubmit={handleSubmit} className="mt-6 space-y-5">
                 <label className="block text-sm font-bold text-[#241b1d]">
                   Official membership number
