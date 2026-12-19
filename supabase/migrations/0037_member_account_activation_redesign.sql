@@ -373,8 +373,8 @@ BEGIN
         RAISE EXCEPTION 'This account is already linked to a Subang member.';
     END IF;
 
-    INSERT INTO public.member_account_activation_requests (membership_id, auth_user_id, invitation_id)
-    VALUES (v_invitation.membership_id, v_user_id, v_invitation.id)
+    INSERT INTO public.member_account_activation_requests (membership_id, auth_user_id, invitation_id, requested_email)
+    VALUES (v_invitation.membership_id, v_user_id, v_invitation.id, v_email)
     RETURNING id INTO v_request_id;
 
     UPDATE public.member_account_activation_invitations
@@ -457,8 +457,8 @@ BEGIN
         RAISE EXCEPTION 'This membership is already linked to an account. Contact HR/Membership for assistance.';
     END IF;
 
-    INSERT INTO public.member_account_activation_requests (membership_id, auth_user_id)
-    VALUES (v_membership_id, v_user_id)
+    INSERT INTO public.member_account_activation_requests (membership_id, auth_user_id, requested_email)
+    VALUES (v_membership_id, v_user_id, v_email)
     RETURNING id INTO v_request_id;
 
     INSERT INTO public.audit_logs (actor_user_id, action, target_type, target_id, details)
@@ -474,6 +474,63 @@ BEGIN
 EXCEPTION
     WHEN unique_violation THEN
         RETURN jsonb_build_object('status', 'pending_review', 'message', 'An activation request is already being reviewed.');
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.get_pending_member_account_activations()
+RETURNS TABLE (
+    request_id uuid,
+    membership_number text,
+    full_name text,
+    chapter_name text,
+    requested_email text,
+    requested_at timestamptz
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path TO 'pg_catalog', 'public'
+AS $function$
+DECLARE
+    v_hr_unit_id uuid;
+BEGIN
+    IF auth.uid() IS NULL THEN
+        RAISE EXCEPTION 'Authentication is required.';
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1
+          FROM public.user_profiles up
+          JOIN public.people pe ON pe.id = up.person_id
+         WHERE up.auth_user_id = auth.uid()
+           AND pe.is_active = TRUE
+    ) THEN
+        RAISE EXCEPTION 'An active Subang person profile is required.';
+    END IF;
+
+    SELECT id INTO v_hr_unit_id
+      FROM public.organizational_units
+     WHERE code = 'DEPT-HR-MEMBERSHIP'
+       AND unit_type = 'department'
+       AND is_active = TRUE;
+
+    IF NOT (
+        public.is_subang_national_executive_president()
+        OR (v_hr_unit_id IS NOT NULL AND COALESCE(public.has_permission('membership_applications.view', v_hr_unit_id), FALSE))
+    ) THEN
+        RAISE EXCEPTION 'You are not authorized to review member account activation requests.';
+    END IF;
+
+    RETURN QUERY
+    SELECT r.id, m.membership_number, pe.full_name, chapter.name,
+           COALESCE(r.requested_email, u.email), r.requested_at
+      FROM public.member_account_activation_requests r
+      JOIN public.memberships m ON m.id = r.membership_id
+      JOIN public.people pe ON pe.id = m.person_id
+      JOIN public.organizational_units chapter ON chapter.id = m.chapter_unit_id
+      JOIN auth.users u ON u.id = r.auth_user_id
+     WHERE r.status = 'pending'
+     ORDER BY r.requested_at ASC;
 END;
 $function$;
 
@@ -556,6 +613,11 @@ BEGIN
         RAISE EXCEPTION 'The member record and membership must remain active, and the account email must be verified before approval.';
     END IF;
 
+    IF v_request.requested_email IS NOT NULL
+       AND lower(btrim(v_email)) IS DISTINCT FROM v_request.requested_email THEN
+        RAISE EXCEPTION 'The verified account email has changed since the activation request was submitted. Submit a new request or invitation.';
+    END IF;
+
     IF v_request.invitation_id IS NOT NULL THEN
         SELECT * INTO v_invitation
           FROM public.member_account_activation_invitations
@@ -627,6 +689,13 @@ BEGIN
     RETURN jsonb_build_object('status', 'rejected');
 END;
 $function$;
+
+ALTER TABLE public.member_account_activation_requests
+    ADD COLUMN requested_email text;
+
+ALTER TABLE public.member_account_activation_requests
+    ADD CONSTRAINT member_account_activation_requested_email_normalized_check
+    CHECK (requested_email IS NULL OR requested_email = lower(btrim(requested_email)));
 
 ALTER TABLE public.member_account_activation_invitations
     DROP CONSTRAINT member_activation_invitation_claim_state_check;
@@ -797,6 +866,8 @@ REVOKE ALL ON FUNCTION public.claim_member_account_invitation(text) FROM PUBLIC,
 GRANT EXECUTE ON FUNCTION public.claim_member_account_invitation(text) TO authenticated;
 REVOKE ALL ON FUNCTION public.request_legacy_member_account_activation(text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.request_legacy_member_account_activation(text) TO authenticated;
+REVOKE ALL ON FUNCTION public.get_pending_member_account_activations() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.get_pending_member_account_activations() TO authenticated;
 REVOKE ALL ON FUNCTION public.review_member_account_activation(uuid, boolean, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.review_member_account_activation(uuid, boolean, text) TO authenticated;
 
