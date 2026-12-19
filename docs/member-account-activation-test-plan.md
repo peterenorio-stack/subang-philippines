@@ -7,8 +7,9 @@ This workflow is staged on `feature/qr-attendance-operations`. The SQL migration
 1. Confirm the Supabase project is the Subang development project.
 2. Review and apply `supabase/migrations/0037_member_account_activation_redesign.sql` to development only.
 3. Deploy the feature branch to a test environment with the development Supabase URL and anon key, plus the existing Resend API key.
-4. Confirm the sender `noreply@subangphilippines.org` is authorized in Resend.
-5. Sign in to the admin portal with an authorized NEP or HR/Membership account.
+4. Set `NEXT_PUBLIC_SITE_URL` to the exact HTTPS URL of the test deployment (for example, the approved Vercel preview URL or the production domain only when testing production). The invitation route fails closed if no trusted URL is configured; it does not trust an arbitrary request Host header.
+5. Confirm the sender `noreply@subangphilippines.org` is authorized in Resend.
+6. Sign in to the admin portal with an authorized NEP or HR/Membership account.
 
 ## Resolve the existing test request first
 
