@@ -129,6 +129,15 @@ BEGIN
         RAISE EXCEPTION 'This member is already linked to a portal account.';
     END IF;
 
+    IF EXISTS (
+        SELECT 1
+          FROM public.member_account_activation_requests r
+         WHERE r.membership_id = v_membership_id
+           AND r.status = 'pending'
+    ) THEN
+        RAISE EXCEPTION 'A member activation request is already pending for this membership. Review or decline that request before issuing an invitation.';
+    END IF;
+
     UPDATE public.member_account_activation_invitations
        SET status = CASE WHEN expires_at <= now() THEN 'expired' ELSE 'revoked' END
      WHERE membership_id = v_membership_id
@@ -268,7 +277,7 @@ BEGIN
 
     IF v_invitation.expires_at <= now() THEN
         UPDATE public.member_account_activation_invitations SET status = 'expired' WHERE id = v_invitation.id;
-        RAISE EXCEPTION 'This invitation has expired. Please contact HR/Membership for a new invitation.';
+        RETURN jsonb_build_object('status', 'expired');
     END IF;
 
     IF v_email <> v_invitation.recipient_email THEN
