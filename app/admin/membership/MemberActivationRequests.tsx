@@ -3,6 +3,16 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 
+type ActivationInvitation = {
+  invitation_id: string;
+  membership_number: string;
+  full_name: string;
+  chapter_name: string;
+  recipient_email: string;
+  created_at: string;
+  expires_at: string;
+};
+
 type ActivationRequest = {
   request_id: string;
   membership_number: string;
@@ -22,6 +32,7 @@ function formatRequestedAt(value: string) {
 export default function MemberActivationRequests() {
   const supabase = useMemo(() => createClient(), []);
   const [requests, setRequests] = useState<ActivationRequest[]>([]);
+  const [invitations, setInvitations] = useState<ActivationInvitation[]>([]);
   const [membershipNumber, setMembershipNumber] = useState("");
   const [recipientEmail, setRecipientEmail] = useState("");
   const [sendingInvite, setSendingInvite] = useState(false);
@@ -34,12 +45,21 @@ export default function MemberActivationRequests() {
   const loadRequests = useCallback(async () => {
     setLoading(true);
     setError("");
-    const { data, error: rpcError } = await supabase.rpc("get_pending_member_account_activations");
-    if (rpcError) {
-      setError(rpcError.message);
+    const [requestResult, invitationResult] = await Promise.all([
+      supabase.rpc("get_pending_member_account_activations"),
+      supabase.rpc("get_pending_member_account_invitations"),
+    ]);
+    if (requestResult.error) {
+      setError(requestResult.error.message);
       setRequests([]);
     } else {
-      setRequests((data ?? []) as ActivationRequest[]);
+      setRequests((requestResult.data ?? []) as ActivationRequest[]);
+    }
+    if (invitationResult.error) {
+      setError(current => current || invitationResult.error.message);
+      setInvitations([]);
+    } else {
+      setInvitations((invitationResult.data ?? []) as ActivationInvitation[]);
     }
     setLoading(false);
   }, [supabase]);
@@ -70,6 +90,25 @@ export default function MemberActivationRequests() {
     } finally {
       setSendingInvite(false);
     }
+  }
+
+  async function revokeInvitation(invitation: ActivationInvitation) {
+    const confirmed = window.confirm(`Revoke the unused invitation sent to ${invitation.recipient_email} for ${invitation.membership_number}?`);
+    if (!confirmed) return;
+    setBusyId(invitation.invitation_id);
+    setError("");
+    setNotice("");
+    const { error: rpcError } = await supabase.rpc("revoke_member_account_invitation", {
+      p_invitation_id: invitation.invitation_id,
+      p_reason: "Revoked by authorized HR/Membership officer.",
+    });
+    setBusyId("");
+    if (rpcError) {
+      setError(rpcError.message);
+      return;
+    }
+    setNotice(`The invitation for ${invitation.full_name} was revoked. The invitation link can no longer be used.`);
+    await loadRequests();
   }
 
   async function withdrawOwnRequest(request: ActivationRequest) {
@@ -153,7 +192,30 @@ export default function MemberActivationRequests() {
       {error && <p role="alert" className="mt-4 border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>}
       {notice && <p role="status" className="mt-4 border border-[#045B01]/20 bg-[#045B01]/5 px-4 py-3 text-sm text-[#045B01]">{notice}</p>}
 
-      <div className="mt-6">
+      <div className="mt-7">
+        <h3 className="font-extrabold text-[#470112]">Unclaimed invitations</h3>
+        <p className="mt-1 text-xs text-[#241b1d]/55">These invitations have been emailed but have not yet been claimed. You can revoke an unused link at any time.</p>
+        <div className="mt-3 overflow-x-auto border border-[#470112]/10">
+          <table className="w-full min-w-[680px] text-left text-sm">
+            <thead className="bg-[#FBF7ED] text-[#470112]">
+              <tr>{["Member", "Recipient email", "Expires", "Action"].map(label => <th key={label} className="px-4 py-3 font-bold">{label}</th>)}</tr>
+            </thead>
+            <tbody className="divide-y divide-[#470112]/10">
+              {invitations.map(invitation => (
+                <tr key={invitation.invitation_id}>
+                  <td className="px-4 py-3 align-top"><p className="font-bold">{invitation.full_name}</p><p className="text-xs text-[#241b1d]/55">{invitation.membership_number} · {invitation.chapter_name}</p></td>
+                  <td className="px-4 py-3 align-top break-all">{invitation.recipient_email}</td>
+                  <td className="px-4 py-3 align-top text-xs">{formatRequestedAt(invitation.expires_at)}</td>
+                  <td className="px-4 py-3 align-top"><button type="button" disabled={!!busyId} onClick={() => void revokeInvitation(invitation)} className="border border-red-200 px-3 py-2 text-xs font-bold text-red-700 disabled:opacity-50">{busyId === invitation.invitation_id ? "Revoking…" : "Revoke invitation"}</button></td>
+                </tr>
+              ))}
+              {!loading && invitations.length === 0 && <tr><td colSpan={4} className="px-4 py-5 text-center text-xs text-[#241b1d]/50">No unclaimed invitations.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div className="mt-7">
         <h3 className="font-extrabold text-[#470112]">Pending member verification requests</h3>
         <p className="mt-1 text-xs text-[#241b1d]/55">An invitation appears here after its recipient has opened the link, signed in with the invited email, and submitted the claim.</p>
       </div>
