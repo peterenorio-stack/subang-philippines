@@ -90,6 +90,13 @@ export default async function MemberDigitalIdPage() {
 
             <div className="grid gap-7 px-6 py-7 sm:grid-cols-[1fr_190px] sm:items-center sm:px-8">
               <div>
+                <div className="mb-5 flex h-28 w-28 items-center justify-center overflow-hidden rounded-full border-2 border-[#B28A3B] bg-[#FBF7ED]">
+                  {photoData?.signedUrl ? (
+                    <img src={photoData.signedUrl} alt="Member profile photograph" className="h-full w-full object-cover" />
+                  ) : (
+                    <span className="text-2xl font-extrabold text-[#470112]">SP</span>
+                  )}
+                </div>
                 <p className="text-[10px] font-bold uppercase tracking-[.18em] text-[#8A641F]">Official Member</p>
                 <h2 className="mt-2 break-words text-2xl font-extrabold leading-tight text-[#470112] sm:text-3xl">{displayName}</h2>
                 {data.full_name && data.preferred_name && data.full_name !== data.preferred_name && (
