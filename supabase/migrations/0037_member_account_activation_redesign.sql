@@ -369,22 +369,6 @@ BEGIN
         RAISE EXCEPTION 'This portal account is already linked to a Subang person. Sign out and use the member's own unlinked account.';
     END IF;
 
-    IF EXISTS (
-        SELECT 1
-          FROM public.user_profiles up
-         WHERE up.auth_user_id = v_user_id
-           AND up.person_id IS NOT NULL
-    ) THEN
-        RAISE EXCEPTION 'This portal account is already linked to a Subang person.';
-    END IF;
-
-    IF v_actor_person_id IS NOT NULL AND (
-        public.is_subang_national_executive_president()
-        OR COALESCE(public.has_permission('membership_applications.view', v_hr_unit_id), FALSE)
-    ) THEN
-        RAISE EXCEPTION 'HR and national officers must issue an invitation for the member instead of submitting a member self-request.';
-    END IF;
-
     SELECT m.id, m.person_id
       INTO v_membership_id, v_person_id
       FROM public.memberships m
