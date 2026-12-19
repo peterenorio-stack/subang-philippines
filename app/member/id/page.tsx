@@ -18,6 +18,10 @@ export default async function MemberDigitalIdPage() {
   }
 
   const displayName = data.preferred_name || data.full_name || "Member";
+  const { data: photoPath } = await supabase.rpc("get_my_profile_photo_path");
+  const { data: photoData } = photoPath
+    ? await supabase.storage.from("member-profile-photos").createSignedUrl(photoPath, 60 * 60)
+    : { data: null };
   const { data: qrToken, error: qrTokenError } = await supabase.rpc("get_my_member_qr_token");
   if (qrTokenError || !qrToken) {
     throw new Error("Unable to prepare your secure membership QR code.");
