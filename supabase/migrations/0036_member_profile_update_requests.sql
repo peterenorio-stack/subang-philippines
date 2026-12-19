@@ -44,7 +44,7 @@ SELECT
     m.id,
     CASE
         WHEN length(lower(btrim(COALESCE(mad.submitted_details->>'emailAddress', '')))) <= 254
-         AND lower(btrim(COALESCE(mad.submitted_details->>'emailAddress', ''))) ~* '^[A-Z0-9.!#$%&''*+/=?^_\`{|}~-]+@[A-Z0-9-]+(\.[A-Z0-9-]+)+$'
+         AND lower(btrim(COALESCE(mad.submitted_details->>'emailAddress', ''))) ~* '^[A-Z0-9.!#$%&''*+/=?^_`{|}~-]+@[A-Z0-9-]+(\.[A-Z0-9-]+)+$'
         THEN lower(btrim(mad.submitted_details->>'emailAddress'))
         ELSE NULL
     END,
