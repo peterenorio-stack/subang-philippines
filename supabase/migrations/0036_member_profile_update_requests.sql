@@ -542,7 +542,7 @@ BEGIN
 
     -- Compare only fields included in this request. Unrelated profile edits
     -- should not invalidate this request, but changed requested fields must.
-    IF EXISTS (
+    IF p_approve AND EXISTS (
         SELECT 1
         FROM jsonb_each(v_request.previous_values) AS old_field(key, value)
         WHERE v_current->old_field.key IS DISTINCT FROM old_field.value
@@ -555,6 +555,14 @@ BEGIN
             SELECT key, value #>> '{}'
             FROM jsonb_each(v_request.proposed_changes)
         LOOP
+            IF v_key NOT IN (
+                'full_name', 'preferred_name', 'contact_email', 'phone_number',
+                'residential_address', 'permanent_address', 'emergency_contact_name',
+                'emergency_contact_phone', 'emergency_contact_relationship'
+            ) OR jsonb_typeof(v_request.proposed_changes->v_key) <> 'string' THEN
+                RAISE EXCEPTION 'The stored request contains an unsupported or invalid profile field.';
+            END IF;
+
             IF v_key = 'full_name' THEN
                 UPDATE public.people SET full_name = btrim(v_value) WHERE id = (
                     SELECT person_id FROM public.memberships WHERE id = v_membership_id
