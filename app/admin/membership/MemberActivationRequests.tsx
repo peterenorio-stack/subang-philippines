@@ -25,6 +25,7 @@ export default function MemberActivationRequests() {
   const [membershipNumber, setMembershipNumber] = useState("");
   const [recipientEmail, setRecipientEmail] = useState("");
   const [sendingInvite, setSendingInvite] = useState(false);
+  const [currentUserEmail, setCurrentUserEmail] = useState("");
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState("");
   const [error, setError] = useState("");
@@ -43,7 +44,10 @@ export default function MemberActivationRequests() {
     setLoading(false);
   }, [supabase]);
 
-  useEffect(() => { void loadRequests(); }, [loadRequests]);
+  useEffect(() => {
+    void loadRequests();
+    void supabase.auth.getUser().then(({ data }) => setCurrentUserEmail((data.user?.email || "").toLowerCase()));
+  }, [loadRequests, supabase]);
 
   async function sendInvitation(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -66,6 +70,22 @@ export default function MemberActivationRequests() {
     } finally {
       setSendingInvite(false);
     }
+  }
+
+  async function withdrawOwnRequest(request: ActivationRequest) {
+    const confirmed = window.confirm(`Withdraw the pending activation request submitted from ${request.requested_email}? The request history will be preserved.`);
+    if (!confirmed) return;
+    setBusyId(request.request_id);
+    setError("");
+    setNotice("");
+    const { error: rpcError } = await supabase.rpc("cancel_my_member_account_activation_request");
+    setBusyId("");
+    if (rpcError) {
+      setError(rpcError.message);
+      return;
+    }
+    setNotice("Your own pending activation request was withdrawn. Its audit history remains preserved.");
+    await loadRequests();
   }
 
   async function review(request: ActivationRequest, approve: boolean) {
@@ -159,6 +179,11 @@ export default function MemberActivationRequests() {
                     <button type="button" disabled={!!busyId} onClick={() => void review(request, true)} className="bg-[#045B01] px-3 py-2 text-xs font-bold text-white disabled:opacity-50">
                       {busyId === request.request_id ? "Saving…" : "Verify and approve"}
                     </button>
+                    {currentUserEmail && request.requested_email.toLowerCase() === currentUserEmail && (
+                      <button type="button" disabled={!!busyId} onClick={() => void withdrawOwnRequest(request)} className="border border-[#B28A3B]/50 px-3 py-2 text-xs font-bold text-[#7A571B] disabled:opacity-50">
+                        {busyId === request.request_id ? "Saving…" : "Withdraw my request"}
+                      </button>
+                    )}
                     <button type="button" disabled={!!busyId} onClick={() => void review(request, false)} className="border border-red-200 px-3 py-2 text-xs font-bold text-red-700 disabled:opacity-50">
                       Decline
                     </button>
