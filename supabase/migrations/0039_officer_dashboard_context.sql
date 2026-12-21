@@ -30,6 +30,7 @@ DECLARE
     v_assignments jsonb;
     v_can_manage_hr boolean := FALSE;
     v_can_view_member_directory boolean := FALSE;
+    v_can_view_member_directory_scoped boolean := FALSE;
     v_can_view_activities boolean := FALSE;
     v_can_manage_organization boolean := FALSE;
     v_can_process_membership boolean := FALSE;
@@ -130,7 +131,7 @@ BEGIN
         v_can_view_activities,
         v_can_manage_organization,
         v_can_process_membership,
-        v_can_view_member_directory
+        v_can_view_member_directory_scoped
     FROM public.role_assignments assignment
     JOIN public.positions position ON position.id = assignment.position_id
     JOIN public.organizational_units unit ON unit.id = assignment.scope_unit_id
@@ -140,6 +141,8 @@ BEGIN
       AND (assignment.ends_on IS NULL OR assignment.ends_on >= CURRENT_DATE)
       AND position.is_active = TRUE
       AND unit.is_active = TRUE;
+
+    v_can_view_member_directory := v_can_view_member_directory OR v_can_view_member_directory_scoped;
 
     RETURN QUERY
     SELECT
