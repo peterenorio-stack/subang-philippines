@@ -58,13 +58,13 @@ BEGIN
     SELECT
         FALSE,
         v_person_name,
-        current_role.position_title,
-        current_role.chapter_name,
-        current_role.chapter_level,
-        current_role.scope_unit_id,
-        COALESCE(public.has_permission('events.view', current_role.scope_unit_id), FALSE),
-        COALESCE(public.has_permission('organization.manage', current_role.scope_unit_id), FALSE),
-        COALESCE(public.has_permission('membership_applications.process', current_role.scope_unit_id), FALSE)
+        role_context.position_title,
+        role_context.chapter_name,
+        role_context.chapter_level,
+        role_context.scope_unit_id,
+        COALESCE(public.has_permission('events.view', role_context.scope_unit_id), FALSE),
+        COALESCE(public.has_permission('organization.manage', role_context.scope_unit_id), FALSE),
+        COALESCE(public.has_permission('membership_applications.process', role_context.scope_unit_id), FALSE)
     FROM (
         SELECT
             position.title AS position_title,
@@ -94,7 +94,7 @@ BEGIN
             assignment.starts_on DESC,
             assignment.id
         LIMIT 1
-    ) AS current_role;
+    ) AS role_context;
 
     IF NOT FOUND THEN
         RETURN QUERY
