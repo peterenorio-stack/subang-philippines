@@ -15,22 +15,22 @@ export const stories: Story[] = [
 {
   slug: "subang-siquijor-christmas-giving-cang-apa-larena-2026",
   type: "Project Story",
-  title: "Subang - Province of Siquijor Brings Christmas Giving to Children and Residents of Barangay Cang-Apa, Larena",
+  title: "Subang - Province of Siquijor Brings Christmas Giving to Children and Residents of Barangay Cang-apa, Larena",
   date: "December 20, 2026",
   dateValue: "2026-12-20",
-  excerpt: "More than 50 children and residents of Barangay Cang-Apa, Larena, joined Subang - Province of Siquijor for a Christmas gathering centered on learning, fellowship, community participation, and the spirit of giving.",
+  excerpt: "More than 50 children and residents of Barangay Cang-apa, Larena, joined Subang - Province of Siquijor for a Christmas gathering centered on learning, fellowship, community participation, and the spirit of giving.",
   body: [
-    "On December 20, 2026, in the spirit of Christmas and community solidarity, Subang - Province of Siquijor brought its Christmas Giving initiative to Barangay Cang-Apa, Larena, Siquijor, benefiting more than 50 children and residents through a day of meaningful activities, learning, fellowship, and sharing.",
-    "Organized in collaboration with the Barangay Council of Cang-Apa and the Local Government Unit of Larena, the initiative sought to make the Christmas season more meaningful through community engagement and the spirit of giving.",
+    "On December 20, 2026, in the spirit of Christmas and community solidarity, Subang - Province of Siquijor brought its Christmas Giving initiative to Barangay Cang-apa, Larena, Siquijor, benefiting more than 50 children and residents through a day of meaningful activities, learning, fellowship, and sharing.",
+    "Organized in collaboration with the Barangay Council of Cang-apa and the Local Government Unit of Larena, the initiative sought to make the Christmas season more meaningful through community engagement and the spirit of giving.",
     "The program featured a learning session led by Raf B. Jimenez, Executive President of Subang - University of San Carlos, followed by interactive activities that brought participants together. A community game, raffle draw, and unity dance provided opportunities for recreation, connection, and shared celebration. The gathering concluded with a photo opportunity and the distribution of food to beneficiaries.",
     "The initiative was made possible through the generosity and support of individual sponsors Marjorie Galleto, Jholivee Magsayo, Hon. Wilkie T. Bragas, Patricia Mariella Aljas, and Fritzie Omandam.",
-    "Subang also recognizes the support of members of the Sangguniang Panlalawigan of Siquijor, led by Hon. Dindo A. Tumala, Vice Governor and Presiding Officer, together with Board Members Hon. Brylle Deeiah T. Quio, Hon. Teodoro G. Jumawan Jr., Hon. Rene Francisco M. Woo, Hon. Erson U. Digal, Hon. Rommel O. Dimagnaong, Hon. Irving Roy A. Vios, and Hon. Heddah V. Largo, as well as Ex-Officio Member Hon. Joseph J. Lingo-Lingo of the Liga ng mga Barangay. Their support reflects the value of collaboration and shared responsibility in advancing community-centered initiatives.",
-    "Subang - Province of Siquijor extends its heartfelt gratitude to the Barangay Council of Cang-Apa, the Local Government Unit of Larena, all individual sponsors, members of the Sangguniang Panlalawigan, and everyone who contributed their time, resources, and support to make the initiative possible.",
+    "Subang also recognizes the support of members of the Sangguniang Panlalawigan of Siquijor, led by Hon. Dindo A. Tumala, Vice Governor and Presiding Officer, together with Board Members Hon. Brylle Deeiah T. Quio, Hon. Teodoro G. Jumawan Jr., Hon. Rene Francisco M. Woo, Hon. Erson U. Digal, Hon. Rommel O. Dimagnaong, Hon. Irving Roy A. Vios, and Hon. Heddah V. Largo. The acknowledgment also includes the Ex-Officio Members: Hon. Joseph J. Lingo-Lingo, Liga ng mga Barangay President; Hon. Christian Ian B. Cariño, SKPF President; and Hon. Abner E. Lomongo, PCL President. Their support reflects the value of collaboration and shared responsibility in advancing community-centered initiatives.",
+    "Subang - Province of Siquijor extends its heartfelt gratitude to the Barangay Council of Cang-apa, the Local Government Unit of Larena, all individual sponsors, members of the Sangguniang Panlalawigan, and everyone who contributed their time, resources, and support to make the initiative possible.",
     "Through this Christmas Giving initiative, Subang - Province of Siquijor continues to uphold its commitment to community service. The gathering reflects the true meaning of the season, found not only in what is shared, but also in the connections built, the solidarity nurtured, and the lives touched through collective acts of kindness."
   ],
   image: "/assets/stories/subang-siquijor-christmas-giving-cang-apa-larena-2026.jpg",
   category: "Community Development",
-  partner: "Barangay Council of Cang-Apa; Local Government Unit of Larena; Sangguniang Panlalawigan of Siquijor; Individual Sponsors"
+  partner: "Barangay Council of Cang-apa; Local Government Unit of Larena; Sangguniang Panlalawigan of Siquijor; Individual Sponsors"
 },
 {
   slug: "peter-enorio-sustainability-session-live-screening-panel-cnu-leaders-congress-2026",
