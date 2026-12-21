@@ -15,6 +15,8 @@ type DashboardContext = {
   can_view_activities: boolean;
   can_manage_organization: boolean;
   can_process_membership: boolean;
+  can_manage_hr: boolean;
+  can_view_member_directory: boolean;
 };
 
 export default function AdminNavigation({ currentPath }: AdminNavigationProps) {
@@ -25,9 +27,20 @@ export default function AdminNavigation({ currentPath }: AdminNavigationProps) {
   useEffect(() => {
     let mounted = true;
     const supabase = createClient();
-    void supabase.rpc("get_my_admin_dashboard_context").then(({ data, error }) => {
-      if (!mounted || error || !data?.[0]) return;
-      setContext(data[0] as DashboardContext);
+    void supabase.rpc("get_my_officer_dashboard_context").then(({ data, error }) => {
+      if (!mounted) return;
+      if (!error && data?.[0]) {
+        setContext(data[0] as DashboardContext);
+        return;
+      }
+      void supabase.rpc("get_my_admin_dashboard_context").then(({ data: legacyData, error: legacyError }) => {
+        if (!mounted || legacyError || !legacyData?.[0]) return;
+        setContext({
+          ...(legacyData[0] as Omit<DashboardContext, "can_manage_hr" | "can_view_member_directory">),
+          can_manage_hr: false,
+          can_view_member_directory: false,
+        });
+      });
     });
     return () => { mounted = false; };
   }, []);
@@ -59,6 +72,11 @@ export default function AdminNavigation({ currentPath }: AdminNavigationProps) {
       { href: "/admin/membership/enrollment", label: "National enrollment" },
       { href: "/admin/membership/corrections", label: "Date corrections" },
       { href: "/admin/membership/profile-updates", label: "Profile corrections" },
+    ] : context?.can_manage_hr ? [
+      { href: "/admin/membership", label: "HR and membership register" },
+    ] : []),
+    ...(!isNational && context?.can_view_member_directory ? [
+      { href: "/admin/membership/directory", label: "Member directory" },
     ] : []),
     ...(isNational || context?.can_process_membership ? [
       { href: "/admin/membership/processing", label: "Chapter processing" },
