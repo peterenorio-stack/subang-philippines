@@ -117,6 +117,7 @@ BEGIN
         ), FALSE),
         COALESCE(bool_or(
             COALESCE(public.has_permission('organization.manage', unit.id), FALSE)
+            AND unit.unit_type = 'chapter'
         ), FALSE),
         COALESCE(bool_or(
             COALESCE(public.has_permission('membership_applications.process', unit.id), FALSE)
