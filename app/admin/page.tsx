@@ -142,6 +142,12 @@ export default async function AdminDashboardPage() {
         description: "View and manage activities within your assigned chapter permissions.",
         group: "Programs and activities",
       }] : []),
+      ...(officerContext?.can_view_member_directory ? [{
+        href: "/admin/membership/directory",
+        title: "Member directory",
+        description: "View enrolled member records within your authorized chapter scope.",
+        group: "Membership",
+      }] : []),
       ...(context.can_manage_organization ? [{
         href: "/admin/chapters",
         title: "Chapter directory",
