@@ -136,7 +136,7 @@ export default async function AdminDashboardPage() {
     if (!context.position_title || !context.scope_unit_id) redirect("/member");
 
     const workspaceLinks = [
-      ...(context.can_view_activities ? [{
+      ...((officerContext?.can_view_activities ?? context.can_view_activities) ? [{
         href: "/admin/activities",
         title: "Activity registry",
         description: "View and manage activities within your assigned chapter permissions.",
@@ -148,13 +148,13 @@ export default async function AdminDashboardPage() {
         description: "View enrolled member records within your authorized chapter scope.",
         group: "Membership",
       }] : []),
-      ...(context.can_manage_organization ? [{
+      ...((officerContext?.can_manage_organization ?? context.can_manage_organization) ? [{
         href: "/admin/chapters",
         title: "Chapter directory",
         description: "Access chapter management functions permitted within your organizational scope.",
         group: "Organization",
       }] : []),
-      ...(context.can_process_membership ? [{
+      ...((officerContext?.can_process_membership ?? context.can_process_membership) ? [{
         href: "/admin/membership/processing",
         title: "Chapter membership processing",
         description: "Review membership processing matters assigned to your chapter.",
