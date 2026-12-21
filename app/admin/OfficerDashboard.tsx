@@ -52,6 +52,10 @@ export default function OfficerDashboard({
   canManageOrganization,
   canProcessMembership,
 }: Props) {
+  const dashboardTitle = assignments.length === 1
+    ? `${assignments[0].position_title} Dashboard`
+    : "Officer Dashboard";
+
   const workspaces = [
     ...(canManageHr ? [{
       href: "/admin/membership",
@@ -95,7 +99,7 @@ export default function OfficerDashboard({
       </header>
       <div className="mx-auto max-w-7xl px-5 py-12">
         <p className="text-xs font-extrabold uppercase tracking-[.18em] text-[#045B01]">Officer workspace</p>
-        <h1 className="mt-3 text-4xl font-extrabold tracking-tight text-[#470112]">Leadership Dashboard</h1>
+        <h1 className="mt-3 text-4xl font-extrabold tracking-tight text-[#470112]">{dashboardTitle}</h1>
         <p className="mt-3 max-w-3xl text-sm leading-6 text-[#241b1d]/65">
           Welcome, {personName}. Your dashboard is based on your active appointments and the permissions attached to their organizational scopes.
         </p>
