@@ -94,8 +94,7 @@ export default async function AdminDashboardPage() {
 
   if (officerContext && !officerContext.is_national_executive_president && (
     hasNonChapterAssignment ||
-    officerContext.can_manage_hr ||
-    officerContext.can_view_member_directory
+    officerContext.can_manage_hr
   )) {
     return (
       <OfficerDashboard
