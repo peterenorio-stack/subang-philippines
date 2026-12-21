@@ -66,6 +66,7 @@ const fellowshipNavigation = [
 const directNavigation = [
   { label: "Volunteer", href: "/volunteer" },
   { label: "Stories", href: "/stories" },
+  { label: "Member Portal", href: "/member/login" },
 ];
 
 export function Header() {

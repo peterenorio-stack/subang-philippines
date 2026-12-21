@@ -1,8 +1,85 @@
 import { NextResponse } from "next/server";
+import { createHmac } from "node:crypto";
 import { Resend } from "resend";
 import { generateApplicationPdf } from "@/lib/generateApplicationPdf";
+import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 
 export const runtime = "nodejs";
+
+function getPublicSupabase() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !anonKey) throw new Error("Supabase is not configured.");
+  return createSupabaseClient(url, anonKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
+
+function getAdminSupabase() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const serviceRoleKey = process.env.SUPABASE_SECRET_KEY;
+  if (!url || !serviceRoleKey) throw new Error("Application service is not configured.");
+  return createSupabaseClient(url, serviceRoleKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
+
+function hashRateLimitIdentifier(value: string, secret: string) {
+  return createHmac("sha256", secret).update(value).digest("hex");
+}
+
+async function verifyTurnstile(token: string, remoteIp: string, expectedHost: string) {
+  const secret = process.env.TURNSTILE_SECRET_KEY;
+  if (!secret || !token) return false;
+
+  const form = new URLSearchParams({
+    secret,
+    response: token,
+    remoteip: remoteIp,
+  });
+
+  const response = await fetch(
+    "https://challenges.cloudflare.com/turnstile/v0/siteverify",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: form,
+      cache: "no-store",
+      signal: AbortSignal.timeout(10000),
+    }
+  );
+
+  if (!response.ok) return false;
+  const result = await response.json();
+  return (
+    result.success === true &&
+    result.action === "membership_application" &&
+    String(result.hostname || "").toLowerCase() === expectedHost.toLowerCase()
+  );
+}
+
+function getRequestIp(request: Request) {
+  const forwarded =
+    request.headers.get("x-vercel-forwarded-for") ||
+    request.headers.get("x-forwarded-for") ||
+    request.headers.get("x-real-ip");
+  return forwarded?.split(",")[0]?.trim() || "";
+}
+
+export async function GET() {
+  try {
+    const supabase = getPublicSupabase();
+    const { data, error } = await supabase.rpc("get_public_membership_chapters");
+    if (error) {
+      console.error("Unable to load public membership chapters:", error.message);
+      return NextResponse.json({ error: "Unable to load available chapters." }, { status: 503 });
+    }
+    return NextResponse.json({ chapters: data ?? [] });
+  } catch (error) {
+    console.error("Public chapter lookup failed:", error);
+    return NextResponse.json({ error: "Unable to load available chapters." }, { status: 503 });
+  }
+}
 
 const DECLARATION_TEXT = `
 I hereby declare that all information provided in this application form is true, accurate, and complete to the best of my knowledge. I understand that any false, misleading, or incomplete information may result in the rejection of my membership application or termination of membership if discovered at a later date.
@@ -67,6 +144,7 @@ export async function POST(request: Request) {
     }
 
     const requiredFields = [
+      "preferredChapterUnitId",
       "fullName",
       "dateOfBirth",
       "placeOfBirth",
@@ -98,6 +176,7 @@ export async function POST(request: Request) {
       "consentSignature",
       "consentDate",
       "privacyConsent",
+      "turnstileToken",
     ];
 
     const missingFields = requiredFields.filter((field) => {
@@ -129,64 +208,99 @@ export async function POST(request: Request) {
 
     console.log(`[${diagnosticId}] Required field validation passed.`);
 
-    // Check environment configuration without exposing secrets.
-    const hasResendApiKey = Boolean(process.env.RESEND_API_KEY);
-    const hrEmail = process.env.SUBANG_HR_EMAIL;
-
-    console.log(`[${diagnosticId}] Environment check:`, {
-      hasResendApiKey,
-      hasHrEmail: Boolean(hrEmail),
-      hrEmailDomain: hrEmail
-        ? hrEmail.split("@")[1] || "invalid"
-        : null,
-    });
-
-    if (!hasResendApiKey) {
-      console.error(`[${diagnosticId}] RESEND_API_KEY is missing.`);
-
+    // Verify the anti-bot token before allowing any database write.
+    const requestIp = getRequestIp(request);
+    const turnstileToken = String(body.turnstileToken || "");
+    const requestHost = request.headers.get("host")?.split(":")[0] || "";
+    if (!requestIp || !requestHost || !(await verifyTurnstile(turnstileToken, requestIp, requestHost))) {
       return NextResponse.json(
-        {
-          error: "Email service is not configured.",
-          diagnosticId,
-        },
-        { status: 500 }
+        { error: "Please complete the human verification and try again.", diagnosticId },
+        { status: 400 }
       );
     }
 
-    if (!hrEmail) {
-      console.error(`[${diagnosticId}] SUBANG_HR_EMAIL is missing.`);
-
+    const rateLimitSecret = process.env.APPLICATION_RATE_LIMIT_SECRET;
+    if (!rateLimitSecret) {
+      console.error(`[${diagnosticId}] Application rate-limit secret is not configured.`);
       return NextResponse.json(
-        {
-          error: "HR email is not configured.",
-          diagnosticId,
-        },
-        { status: 500 }
+        { error: "The application service is temporarily unavailable. Please try again later.", diagnosticId },
+        { status: 503 }
       );
     }
 
-    const resend = new Resend(process.env.RESEND_API_KEY);
+    // Use a server-only service credential after bot verification. The public
+    // anon key cannot invoke the application submission RPC after migration 0010.
+    const supabase = getAdminSupabase();
+    const preferredChapterUnitId = String(body.preferredChapterUnitId || "");
+    const submittedDetails = { ...body };
+    delete submittedDetails.website;
+    delete submittedDetails.preferredChapterUnitId;
+    delete submittedDetails.turnstileToken;
 
-    const now = new Date();
+    const ipHash = hashRateLimitIdentifier(requestIp, rateLimitSecret);
+    const emailHash = hashRateLimitIdentifier(
+      String(body.emailAddress).trim().toLowerCase(),
+      rateLimitSecret
+    );
 
-    const applicationReference = `SUBANG-${now.getFullYear()}-${Math.random()
-      .toString(36)
-      .substring(2, 8)
-      .toUpperCase()}`;
+    const { data: rateLimit, error: rateLimitError } = await supabase.rpc(
+      "consume_public_application_rate_limit",
+      { p_ip_hash: ipHash, p_email_hash: emailHash }
+    );
 
-    const submissionDate = now.toLocaleDateString("en-PH", {
+    if (rateLimitError || !rateLimit?.[0]) {
+      console.error(`[${diagnosticId}] Rate-limit service failed:`, rateLimitError?.message);
+      return NextResponse.json(
+        { error: "The application service is temporarily unavailable. Please try again later.", diagnosticId },
+        { status: 503 }
+      );
+    }
+
+    if (!rateLimit[0].allowed) {
+      const retryAfter = Math.max(1, Number(rateLimit[0].retry_after_seconds) || 3600);
+      return NextResponse.json(
+        { error: "Too many application attempts. Please wait before trying again.", diagnosticId },
+        { status: 429, headers: { "Retry-After": String(retryAfter) } }
+      );
+    }
+
+    const { data: submission, error: submissionError } = await supabase.rpc(
+      "submit_public_membership_application",
+      {
+        p_preferred_chapter_unit_id: preferredChapterUnitId,
+        p_submitted_details: submittedDetails,
+      }
+    );
+
+    if (submissionError || !submission) {
+      console.error(`[${diagnosticId}] Database submission failed:`, submissionError?.message);
+      return NextResponse.json(
+        { error: "We could not record your application. Please try again later or contact Subang support.", diagnosticId },
+        { status: 400 }
+      );
+    }
+
+    const applicationReference = submission.application_number as string;
+    const submittedAt = submission.submitted_at as string;
+    const submissionDate = new Date(submittedAt).toLocaleDateString("en-PH", {
       year: "numeric",
       month: "long",
       day: "numeric",
+      timeZone: "Asia/Manila",
     });
 
-    console.log(`[${diagnosticId}] Application reference created:`, {
-      applicationReference,
-      submissionDate,
+    // Check email configuration after the database commit.
+    const hasResendApiKey = Boolean(process.env.RESEND_API_KEY);
+    const hrEmail = process.env.SUBANG_HR_EMAIL;
+
+    console.log(`[${diagnosticId}] Email configuration:`, {
+      hasResendApiKey,
+      hasHrEmail: Boolean(hrEmail),
     });
 
     const applicationData = {
-      ...body,
+      ...submittedDetails,
+      preferredChapterUnitId,
       applicationReference,
       submissionDate,
       declaration: DECLARATION_TEXT,
@@ -205,6 +319,25 @@ export async function POST(request: Request) {
         "",
     };
 
+    let pdfGenerated = false;
+    const emailResult = async (emailSent: boolean) =>
+      NextResponse.json({
+        success: true,
+        applicationReference,
+        submissionDate,
+        pdfGenerated,
+        emailSent,
+        diagnosticId,
+        message: "Application submitted successfully.",
+      });
+
+    if (!hasResendApiKey || !hrEmail) {
+      console.warn(`[${diagnosticId}] Application saved; HR email notification is not configured.`);
+      return emailResult(false);
+    }
+
+    const resend = new Resend(process.env.RESEND_API_KEY);
+
     console.log(`[${diagnosticId}] Starting PDF generation.`);
 
     let pdfBytes: Uint8Array;
@@ -212,20 +345,14 @@ export async function POST(request: Request) {
     try {
       pdfBytes = await generateApplicationPdf(applicationData);
 
+      pdfGenerated = true;
       console.log(`[${diagnosticId}] PDF generated successfully.`, {
         pdfSizeBytes: pdfBytes.length,
       });
     } catch (pdfError) {
       console.error(`[${diagnosticId}] PDF generation failed:`, pdfError);
 
-      return NextResponse.json(
-        {
-          error:
-            "The application was received, but the PDF could not be generated.",
-          diagnosticId,
-        },
-        { status: 500 }
-      );
+      return emailResult(false);
     }
 
     const safeName = String(body.fullName)
@@ -285,14 +412,7 @@ export async function POST(request: Request) {
         resendException
       );
 
-      return NextResponse.json(
-        {
-          error:
-            "The application was processed, but the email service could not be reached.",
-          diagnosticId,
-        },
-        { status: 502 }
-      );
+      return emailResult(false);
     }
 
     if (resendError) {
@@ -303,19 +423,7 @@ export async function POST(request: Request) {
         error: resendError,
       });
 
-      return NextResponse.json(
-        {
-          error:
-            "The application was processed, but the email service rejected the message.",
-          diagnosticId,
-          resendError: {
-            name: resendError.name,
-            message: resendError.message,
-            statusCode: resendError.statusCode,
-          },
-        },
-        { status: 502 }
-      );
+      return emailResult(false);
     }
 
     console.log(`[${diagnosticId}] EMAIL SENT SUCCESSFULLY.`, {
