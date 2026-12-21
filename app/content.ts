@@ -12,7 +12,7 @@ export type Story = {
 };
 
 export const stories: Story[] = [
-  {
+{
   slug: "subang-siquijor-christmas-giving-cang-apa-larena-2026",
   type: "Project Story",
   title: "Subang - Province of Siquijor Brings Christmas Giving to Children and Residents of Barangay Cang-Apa, Larena",
@@ -20,7 +20,7 @@ export const stories: Story[] = [
   dateValue: "2026-12-20",
   excerpt: "More than 50 children and residents of Barangay Cang-Apa, Larena, joined Subang - Province of Siquijor for a Christmas gathering centered on learning, fellowship, community participation, and the spirit of giving.",
   body: [
-    "In the spirit of Christmas and community solidarity, Subang - Province of Siquijor brought its Christmas Giving initiative to Barangay Cang-Apa, Larena, Siquijor, benefiting more than 50 children and residents through a day of meaningful activities, learning, fellowship, and sharing.",
+    "On December 20, 2026, in the spirit of Christmas and community solidarity, Subang - Province of Siquijor brought its Christmas Giving initiative to Barangay Cang-Apa, Larena, Siquijor, benefiting more than 50 children and residents through a day of meaningful activities, learning, fellowship, and sharing.",
     "Organized in collaboration with the Barangay Council of Cang-Apa and the Local Government Unit of Larena, the initiative sought to make the Christmas season more meaningful through community engagement and the spirit of giving.",
     "The program featured a learning session led by Raf B. Jimenez, Executive President of Subang - University of San Carlos, followed by interactive activities that brought participants together. A community game, raffle draw, and unity dance provided opportunities for recreation, connection, and shared celebration. The gathering concluded with a photo opportunity and the distribution of food to beneficiaries.",
     "The initiative was made possible through the generosity and support of individual sponsors Marjorie Galleto, Jholivee Magsayo, Hon. Wilkie T. Bragas, Patricia Mariella Aljas, and Fritzie Omandam.",
