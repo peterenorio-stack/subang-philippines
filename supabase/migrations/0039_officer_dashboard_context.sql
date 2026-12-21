@@ -86,7 +86,9 @@ BEGIN
                     'chapter_level', unit.chapter_level,
                     'can_view_activities',
                         COALESCE(public.has_permission('events.view', unit.id), FALSE)
-                        OR COALESCE(public.has_permission('events.manage', unit.id), FALSE),
+                        OR COALESCE(public.has_permission('events.manage', unit.id), FALSE)
+                        OR COALESCE(public.has_permission('attendance.view', unit.id), FALSE)
+                        OR COALESCE(public.has_permission('attendance.manage', unit.id), FALSE),
                     'can_manage_organization',
                         COALESCE(public.has_permission('organization.manage', unit.id), FALSE),
                     'can_process_membership',
@@ -110,6 +112,8 @@ BEGIN
         COALESCE(bool_or(
             COALESCE(public.has_permission('events.view', unit.id), FALSE)
             OR COALESCE(public.has_permission('events.manage', unit.id), FALSE)
+            OR COALESCE(public.has_permission('attendance.view', unit.id), FALSE)
+            OR COALESCE(public.has_permission('attendance.manage', unit.id), FALSE)
         ), FALSE),
         COALESCE(bool_or(
             COALESCE(public.has_permission('organization.manage', unit.id), FALSE)
