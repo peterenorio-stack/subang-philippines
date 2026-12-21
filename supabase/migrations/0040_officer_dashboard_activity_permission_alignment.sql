@@ -90,11 +90,7 @@ BEGIN
                     'can_manage_organization',
                         COALESCE(public.has_permission('organization.manage', unit.id), FALSE),
                     'can_process_membership',
-                        COALESCE(public.has_permission('membership_applications.process', unit.id), FALSE)
-                        OR COALESCE(public.has_permission('internships.manage', unit.id), FALSE)
-                        OR COALESCE(public.has_permission('service_hours.record', unit.id), FALSE)
-                        OR COALESCE(public.has_permission('service_hours.verify', unit.id), FALSE)
-                        OR COALESCE(public.has_permission('membership_applications.endorse', unit.id), FALSE),
+                        COALESCE(public.has_permission('membership_applications.process', unit.id), FALSE),
                     'can_view_member_directory',
                         COALESCE(public.has_permission('memberships.directory.view', unit.id), FALSE)
                 )
@@ -121,10 +117,6 @@ BEGIN
         ), FALSE),
         COALESCE(bool_or(
             COALESCE(public.has_permission('membership_applications.process', unit.id), FALSE)
-                        OR COALESCE(public.has_permission('internships.manage', unit.id), FALSE)
-                        OR COALESCE(public.has_permission('service_hours.record', unit.id), FALSE)
-                        OR COALESCE(public.has_permission('service_hours.verify', unit.id), FALSE)
-                        OR COALESCE(public.has_permission('membership_applications.endorse', unit.id), FALSE)
             AND unit.unit_type = 'chapter'
         ), FALSE),
         COALESCE(bool_or(
