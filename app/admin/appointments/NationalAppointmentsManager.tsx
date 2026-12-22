@@ -96,10 +96,6 @@ export default function NationalAppointmentsManager() {
     return false;
   });
 
-  useEffect(() => {
-    if (!eligibleScopes.some(scope => scope.id === scopeId)) setScopeId("");
-  }, [positionId, options]); // eslint-disable-line react-hooks/exhaustive-deps
-
   async function submitAppointment(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!personId || !positionId || !scopeId || !startsOn) return;
