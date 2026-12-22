@@ -2806,6 +2806,13 @@ export const officers: Officer[] = [
   },
 
   {
+    name: "National Executive Secretary",
+    role: "Position Vacant",
+    section: "Executive Leadership",
+    vacant: true
+  },
+
+  {
     name: "Dr. Pet Roey L. Pascual",
     role: "National Adviser",
     image: "/assets/team/pet-roey-pascual.jpg",

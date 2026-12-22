@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import AdminNavigation from "@/app/admin/AdminNavigation";
+import OfficerDashboard from "@/app/admin/OfficerDashboard";
 import { createClient } from "@/lib/supabase/server";
 
 type AdminDashboardContext = {
@@ -60,6 +61,54 @@ export default async function AdminDashboardPage() {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/admin/login");
 
+  const { data: officerContextRows, error: officerContextError } = await supabase.rpc("get_my_officer_dashboard_context");
+  const officerContext = !officerContextError && officerContextRows?.[0]
+    ? officerContextRows[0] as {
+        is_national_executive_president: boolean;
+        person_name: string;
+        assignments: Array<{
+          assignment_id: string;
+          position_title: string;
+          scope_type: string;
+          scope_unit_id: string;
+          scope_code: string;
+          scope_name: string;
+          unit_type: string;
+          chapter_level: string | null;
+          can_view_activities: boolean;
+          can_manage_organization: boolean;
+          can_process_membership: boolean;
+          can_view_member_directory: boolean;
+        }>;
+        can_manage_hr: boolean;
+        can_view_member_directory: boolean;
+        can_view_activities: boolean;
+        can_manage_organization: boolean;
+        can_process_membership: boolean;
+      }
+    : null;
+
+  const hasNonChapterAssignment = officerContext?.assignments?.some(
+    assignment => assignment.scope_type !== "chapter"
+  ) ?? false;
+
+  if (officerContext && !officerContext.is_national_executive_president && (
+    hasNonChapterAssignment ||
+    officerContext.can_manage_hr
+  )) {
+    return (
+      <OfficerDashboard
+        personName={officerContext.person_name}
+        assignments={officerContext.assignments}
+        canManageHr={officerContext.can_manage_hr}
+        canViewMemberDirectory={officerContext.can_view_member_directory}
+        canViewActivities={officerContext.can_view_activities}
+        canManageOrganization={officerContext.can_manage_organization}
+        canProcessMembership={officerContext.can_process_membership}
+      />
+    );
+  }
+
   const { data: contextRows, error: contextError } = await supabase.rpc("get_my_admin_dashboard_context");
   const context = contextRows?.[0] as AdminDashboardContext | undefined;
 
@@ -87,19 +136,25 @@ export default async function AdminDashboardPage() {
     if (!context.position_title || !context.scope_unit_id) redirect("/member");
 
     const workspaceLinks = [
-      ...(context.can_view_activities ? [{
+      ...((officerContext?.can_view_activities ?? context.can_view_activities) ? [{
         href: "/admin/activities",
         title: "Activity registry",
         description: "View and manage activities within your assigned chapter permissions.",
         group: "Programs and activities",
       }] : []),
-      ...(context.can_manage_organization ? [{
+      ...(officerContext?.can_view_member_directory ? [{
+        href: "/admin/membership/directory",
+        title: "Member directory",
+        description: "View enrolled member records within your authorized chapter scope.",
+        group: "Membership",
+      }] : []),
+      ...((officerContext?.can_manage_organization ?? context.can_manage_organization) ? [{
         href: "/admin/chapters",
         title: "Chapter directory",
         description: "Access chapter management functions permitted within your organizational scope.",
         group: "Organization",
       }] : []),
-      ...(context.can_process_membership ? [{
+      ...((officerContext?.can_process_membership ?? context.can_process_membership) ? [{
         href: "/admin/membership/processing",
         title: "Chapter membership processing",
         description: "Review membership processing matters assigned to your chapter.",
