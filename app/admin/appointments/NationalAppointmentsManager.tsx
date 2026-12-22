@@ -99,10 +99,6 @@ export default function NationalAppointmentsManager() {
   async function submitAppointment(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!personId || !positionId || !scopeId || !startsOn) return;
-    if (startsOn < localDateInputValue()) {
-      setError("A new appointment cannot have a start date in the past. Please choose today or a future date.");
-      return;
-    }
     const person = people.find(option => option.id === personId);
     const position = positions.find(option => option.id === positionId);
     const scope = scopes.find(option => option.id === scopeId);
@@ -186,7 +182,7 @@ export default function NationalAppointmentsManager() {
 
           <label className="block text-sm font-bold text-[#241b1d]">
             Effective start date
-            <input required type="date" min={localDateInputValue()} value={startsOn} onChange={event => setStartsOn(event.target.value)} disabled={saving} className="mt-2 block w-full border border-[#470112]/20 bg-white px-3 py-3 font-normal" />
+            <input required type="date" value={startsOn} onChange={event => setStartsOn(event.target.value)} disabled={saving} className="mt-2 block w-full border border-[#470112]/20 bg-white px-3 py-3 font-normal" />
           </label>
 
           <label className="block text-sm font-bold text-[#241b1d]">
@@ -200,7 +196,7 @@ export default function NationalAppointmentsManager() {
           </label>
 
           <div className="md:col-span-2">
-            <button type="submit" disabled={saving || loading || !personId || !positionId || !scopeId || !startsOn || startsOn < localDateInputValue() || (endsOn !== "" && endsOn < startsOn)} className="bg-[#470112] px-5 py-3 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-50">
+            <button type="submit" disabled={saving || loading || !personId || !positionId || !scopeId || !startsOn || (endsOn !== "" && endsOn < startsOn)} className="bg-[#470112] px-5 py-3 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-50">
               {saving ? "Recording appointment…" : "Confirm and record appointment"}
             </button>
           </div>
