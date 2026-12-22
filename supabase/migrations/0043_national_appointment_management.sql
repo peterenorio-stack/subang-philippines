@@ -112,18 +112,21 @@ BEGIN
     JOIN public.positions position ON position.id = assignment.position_id
     JOIN public.organizational_units unit ON unit.id = assignment.scope_unit_id
     WHERE position.scope_type IN ('national', 'unit', 'program')
-      AND assignment.status IN ('active', 'pending')
       AND person.is_active = TRUE
       AND position.is_active = TRUE
       AND unit.is_active = TRUE
-      AND assignment.starts_on <= CURRENT_DATE
-          OR (
-            position.scope_type IN ('national', 'unit', 'program')
-            AND assignment.status = 'pending'
-            AND person.is_active = TRUE
-            AND position.is_active = TRUE
-            AND unit.is_active = TRUE
-          )
+      AND (
+        (
+          assignment.status = 'active'
+          AND assignment.starts_on <= CURRENT_DATE
+          AND (assignment.ends_on IS NULL OR assignment.ends_on >= CURRENT_DATE)
+        )
+        OR
+        (
+          assignment.status = 'pending'
+          AND assignment.starts_on > CURRENT_DATE
+        )
+      )
     ORDER BY assignment.starts_on DESC, position.title, person.full_name;
 END;
 $function$;
