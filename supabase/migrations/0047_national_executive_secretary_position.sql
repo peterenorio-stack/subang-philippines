@@ -427,4 +427,9 @@ FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.get_national_appointment_options()
 TO authenticated;
 
+REVOKE ALL ON FUNCTION public.get_national_appointments_register()
+FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.get_national_appointments_register()
+TO authenticated;
+
 COMMIT;
