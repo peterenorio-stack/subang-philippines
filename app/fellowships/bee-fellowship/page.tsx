@@ -14,6 +14,7 @@ import {
   Phone,
 } from "lucide-react";
 import { Header, Footer } from "../../components";
+import BeeFellowshipCountdown from "./Countdown";
 
 export const metadata: Metadata = {
   title: "Bee Fellowship Program | Subang Philippines",
@@ -349,6 +350,9 @@ export default function BeeFellowshipPage() {
             </div>
           </div>
         </section>
+
+        {/* First session countdown */}
+        <BeeFellowshipCountdown />
 
         {/* Program overview */}
         <section className="mx-auto max-w-7xl px-6 py-20 md:px-10 md:py-28">
